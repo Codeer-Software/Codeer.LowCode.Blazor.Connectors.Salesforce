@@ -126,7 +126,8 @@ dotnet test Codeer.LowCode.Blazor.Connectors.Salesforce.SeleniumTest --no-build
   接続文字列・URL・鍵・秘密はテストの出力に出さない (サーバーの出力は伏せてから出す)。手元で流すときは同じ PowerShell で
   `$env:ConnectionStrings__Salesforce = [Environment]::GetEnvironmentVariable('ConnectionStrings__Salesforce','User'); $env:SALESFORCE_RUN_LIVE='1'` としてから `dotnet test ... --no-build --filter "TestCategory=SalesforceLive"`
   (接続文字列をユーザーの環境変数に置いている場合。置いていなければ `Docs/Set-SalesforceTestConnection.ps1` でそのセッションに入れる)。
-  実物の組織に要る準備 (オブジェクト・項目・フロー・Apex・権限セット・取引先 `CLB Files Test` とファイル 2 つ) は `Docs/ChatGPT-Salesforce-Setup.md`・`Docs/ChatGPT-Salesforce-Setup-2.md`・`Docs/SalesforceTestMetadata/`
+  実物の組織に要る準備 (オブジェクト・項目・フロー・Apex・権限セット・取引先 `CLB Files Test` とファイル 2 つ) は `Docs/SalesforceTestMetadata/`。
+  新しい組織からテスト環境を作る手順は `Docs/TestEnvironment.md` (`Docs/ChatGPT-Salesforce-Setup*.md` は前任者の準備の経緯の資料)
 
 ### リリース (NuGet パッケージ)
 

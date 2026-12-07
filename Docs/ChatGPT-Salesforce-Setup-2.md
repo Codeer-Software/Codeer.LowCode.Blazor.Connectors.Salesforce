@@ -1,5 +1,7 @@
 # ChatGPT への Salesforce テスト環境の設定依頼 (2 回目)
 
+> 前任者が組織を準備したときの依頼で、経緯の資料として残しています。今のテスト環境の作り方は [TestEnvironment.md](TestEnvironment.md) です。
+
 1 回目の設定 (`ChatGPT-Salesforce-Setup.md`) のあと、Claude Code が実組織で T1〜T9 を確かめました。
 残っている確認のために、追加の設定と、テストの途中で切り替えて戻す操作をお願いします。
 

@@ -71,8 +71,7 @@ Example を手で動かすときは [Example.md](Example.md) の手順です。D
   [Set-SalesforceTestConnection.ps1](Set-SalesforceTestConnection.ps1) を実行すると、URL・コンシューマー鍵・秘密を聞いて、その PowerShell のセッションに設定します。同じ PowerShell から `dotnet test` (または Claude Code) を起動します
 - テストは接続文字列・URL・鍵・秘密を出力に出しません。`Objects` はテストが決め直します
 - **組織の準備**: 前任者が使った Developer Edition の組織には、テスト用のオブジェクト・項目・フロー・Apex・権限セット・データが入ったままです。その組織を使い続けるか、新しい組織を用意するかは、前任者と決めてください。
-  新しく用意するときは、[ChatGPT-Salesforce-Setup.md](ChatGPT-Salesforce-Setup.md) (1 回目の準備) と [ChatGPT-Salesforce-Setup-2.md](ChatGPT-Salesforce-Setup-2.md) (標準項目の権限など・切り替えて戻す操作) の手順と、
-  [SalesforceTestMetadata/](SalesforceTestMetadata/) (`package.xml` つきのメタデータ: オブジェクト・項目・フロー・Apex・権限セット) で同じ状態を作ります
+  新しく用意するときは、[TestEnvironment.md](TestEnvironment.md) の手順と [SalesforceTestMetadata/](SalesforceTestMetadata/) (`package.xml` つきのメタデータ: オブジェクト・項目・フロー・Apex・権限セット) で同じ状態を作ります (Claude Code に読ませて、会話しながら進められます)
 - SeleniumTest の実物のテストは、取引先 `CLB Files Test` と、管理者が画面から付けたファイル 2 つ (`テスト資料.txt` 7 バイト・`noext` 3 バイト) を前提にしています (1 回目の準備の「6.」)。
   既存の行は読むだけで、書くのは実行ごとに作る `CLB-RUN-<GUID>` の取引先とファイルだけです (後始末もテストがします)
 - DesignerTest の実物のテストは、メタ情報を更新するだけで、データは書きません
@@ -87,7 +86,7 @@ Example を手で動かすときは [Example.md](Example.md) の手順です。D
 6. 必要に応じて: [SalesforceMock.md](SalesforceMock.md) (モックの使い方と実物との違い)・[Example.md](Example.md) (サンプルの動かし方)
 
 `04-Salesforce-API.md`・`Bk/04-Salesforce-Design.md` は作り始める前の資料、`05-Research-Request.md`・`05-Salesforce-Research-Answers.md`・`05-Salesforce-Public-Examples.json` は外部の調査者への依頼と回答 (公開資料による。実測ではありません) です。食い違う所は CLAUDE.md が正です。
-`ChatGPT-Salesforce-Setup*.md`・`ClaudeCode-Salesforce-Test.md` は、検証の組織を準備したときの作業依頼です。
+`ChatGPT-Salesforce-Setup*.md`・`ClaudeCode-Salesforce-Test.md` は、検証の組織を準備したときの作業依頼 (経緯の資料) です。今のテスト環境の作り方は [TestEnvironment.md](TestEnvironment.md) です。
 
 ## 知っておくこと
 
