@@ -1,0 +1,25 @@
+{
+  "Name": "AccountIndustry",
+  "Members": [
+    {
+      "Name": "Manufacturing",
+      "DisplayText": "製造"
+    },
+    {
+      "Name": "Retail",
+      "DisplayText": "小売"
+    },
+    {
+      "Name": "Technology",
+      "DisplayText": "IT"
+    },
+    {
+      "Name": "Logistics",
+      "DisplayText": "物流"
+    },
+    {
+      "Name": "Finance",
+      "DisplayText": "金融"
+    }
+  ]
+}

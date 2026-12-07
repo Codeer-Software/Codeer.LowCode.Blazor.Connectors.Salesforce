@@ -1,0 +1,31 @@
+{
+  "Name": "OpportunityStage",
+  "Members": [
+    {
+      "Name": "Prospecting",
+      "DisplayText": "見込み"
+    },
+    {
+      "Name": "Qualification",
+      "DisplayText": "評価"
+    },
+    {
+      "Name": "Proposal",
+      "DisplayText": "提案"
+    },
+    {
+      "Name": "Negotiation",
+      "DisplayText": "交渉"
+    },
+    {
+      "Name": "ClosedWon",
+      "Value": "Closed Won",
+      "DisplayText": "成立"
+    },
+    {
+      "Name": "ClosedLost",
+      "Value": "Closed Lost",
+      "DisplayText": "不成立"
+    }
+  ]
+}

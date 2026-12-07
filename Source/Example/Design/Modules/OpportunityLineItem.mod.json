@@ -1,0 +1,98 @@
+{
+  "Name": "OpportunityLineItem",
+  "DataSourceName": "Salesforce",
+  "DbTable": "OpportunityLineItem",
+  "Fields": [
+    {
+      "DbColumn": "Id",
+      "Name": "Id",
+      "TypeFullName": "Codeer.LowCode.Blazor.Repository.Design.IdFieldDesign"
+    },
+    {
+      "SearchCondition": {
+        "LimitCount": 50,
+        "ModuleName": "Opportunity"
+      },
+      "ValueVariable": "Id.Value",
+      "DisplayTextVariable": "Name.Value",
+      "DbColumn": "OpportunityId",
+      "DisplayName": "商談",
+      "Name": "Opportunity",
+      "TypeFullName": "Codeer.LowCode.Blazor.Repository.Design.LinkFieldDesign"
+    },
+    {
+      "IsRequired": true,
+      "DbColumn": "Name",
+      "DisplayName": "品目名",
+      "Name": "Name",
+      "TypeFullName": "Codeer.LowCode.Blazor.Repository.Design.TextFieldDesign"
+    },
+    {
+      "IsRequired": true,
+      "DbColumn": "Quantity",
+      "DisplayName": "数量",
+      "Name": "Quantity",
+      "TypeFullName": "Codeer.LowCode.Blazor.Repository.Design.NumberFieldDesign"
+    },
+    {
+      "IsRequired": true,
+      "DbColumn": "UnitPrice",
+      "DisplayName": "単価",
+      "Name": "UnitPrice",
+      "TypeFullName": "Codeer.LowCode.Blazor.Repository.Design.NumberFieldDesign"
+    },
+    {
+      "DbColumn": "TotalPrice",
+      "DisplayName": "合計金額",
+      "Name": "TotalPrice",
+      "TypeFullName": "Codeer.LowCode.Blazor.Repository.Design.NumberFieldDesign"
+    },
+    {
+      "DbColumn": "ServiceDate",
+      "DisplayName": "納期",
+      "Name": "ServiceDate",
+      "TypeFullName": "Codeer.LowCode.Blazor.Repository.Design.DateFieldDesign"
+    }
+  ],
+  "ListLayouts": {
+    "": {
+      "Elements": [
+        [
+          {
+            "FieldName": "Name",
+            "Width": 240,
+            "CanUserSort": false
+          },
+          {
+            "FieldName": "Quantity",
+            "Width": 100,
+            "CanUserSort": false
+          },
+          {
+            "FieldName": "UnitPrice",
+            "Width": 140,
+            "CanUserSort": false
+          },
+          {
+            "FieldName": "TotalPrice",
+            "Width": 140,
+            "CanUserSort": false,
+            "IsViewOnly": true
+          },
+          {
+            "FieldName": "ServiceDate",
+            "CanUserSort": false
+          }
+        ]
+      ]
+    }
+  },
+  "SearchLayouts": {
+    "": {
+      "Layout": {
+        "Name": "",
+        "TypeFullName": "Codeer.LowCode.Blazor.Repository.Design.SearchGridLayoutDesign"
+      }
+    }
+  }
+}

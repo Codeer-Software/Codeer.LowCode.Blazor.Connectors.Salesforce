@@ -1,0 +1,28 @@
+{
+  "Name": "AccountType",
+  "Members": [
+    {
+      "Name": "Prospect",
+      "DisplayText": "見込み客"
+    },
+    {
+      "Name": "CustomerDirect",
+      "Value": "Customer - Direct",
+      "DisplayText": "顧客 - 直販"
+    },
+    {
+      "Name": "CustomerChannel",
+      "Value": "Customer - Channel",
+      "DisplayText": "顧客 - 代理店"
+    },
+    {
+      "Name": "ChannelPartnerReseller",
+      "Value": "Channel Partner / Reseller",
+      "DisplayText": "販売パートナー"
+    },
+    {
+      "Name": "Other",
+      "DisplayText": "その他"
+    }
+  ]
+}

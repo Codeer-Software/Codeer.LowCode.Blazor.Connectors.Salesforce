@@ -1,0 +1,1666 @@
+{
+  "ApiVersion": "68.0",
+  "Objects": [
+    {
+      "Name": "Account",
+      "Label": "取引先",
+      "Createable": true,
+      "Updateable": true,
+      "Deletable": true,
+      "Fields": [
+        {
+          "Name": "Id",
+          "Label": "取引先 ID",
+          "Type": "id",
+          "Length": 18,
+          "DefaultedOnCreate": true,
+          "Filterable": true,
+          "Sortable": true,
+          "Groupable": true,
+          "Aggregatable": true
+        },
+        {
+          "Name": "Name",
+          "Label": "取引先名",
+          "Type": "string",
+          "Length": 255,
+          "Createable": true,
+          "Updateable": true,
+          "Filterable": true,
+          "Sortable": true,
+          "Groupable": true,
+          "Aggregatable": true,
+          "NameField": true
+        },
+        {
+          "Name": "Type",
+          "Label": "取引先 種別",
+          "Type": "picklist",
+          "Length": 40,
+          "Nillable": true,
+          "Createable": true,
+          "Updateable": true,
+          "Filterable": true,
+          "Sortable": true,
+          "Groupable": true,
+          "Aggregatable": true,
+          "PicklistValues": [
+            {
+              "Value": "Prospect",
+              "Label": "見込み客",
+              "Active": true
+            },
+            {
+              "Value": "Customer - Direct",
+              "Label": "顧客 - 直販",
+              "Active": true
+            },
+            {
+              "Value": "Customer - Channel",
+              "Label": "顧客 - 代理店",
+              "Active": true
+            },
+            {
+              "Value": "Channel Partner / Reseller",
+              "Label": "販売パートナー",
+              "Active": true
+            },
+            {
+              "Value": "Other",
+              "Label": "その他",
+              "Active": true
+            }
+          ]
+        },
+        {
+          "Name": "Industry",
+          "Label": "業種",
+          "Type": "picklist",
+          "Length": 40,
+          "Nillable": true,
+          "Createable": true,
+          "Updateable": true,
+          "Filterable": true,
+          "Sortable": true,
+          "Groupable": true,
+          "Aggregatable": true,
+          "PicklistValues": [
+            {
+              "Value": "Manufacturing",
+              "Label": "製造",
+              "Active": true
+            },
+            {
+              "Value": "Retail",
+              "Label": "小売",
+              "Active": true
+            },
+            {
+              "Value": "Technology",
+              "Label": "IT",
+              "Active": true
+            },
+            {
+              "Value": "Logistics",
+              "Label": "物流",
+              "Active": true
+            },
+            {
+              "Value": "Finance",
+              "Label": "金融",
+              "Active": true
+            }
+          ]
+        },
+        {
+          "Name": "Phone",
+          "Label": "電話",
+          "Type": "phone",
+          "Length": 40,
+          "Nillable": true,
+          "Createable": true,
+          "Updateable": true,
+          "Filterable": true,
+          "Sortable": true,
+          "Groupable": true,
+          "Aggregatable": true
+        },
+        {
+          "Name": "Website",
+          "Label": "Web サイト",
+          "Type": "url",
+          "Length": 255,
+          "Nillable": true,
+          "Createable": true,
+          "Updateable": true,
+          "Filterable": true,
+          "Sortable": true,
+          "Groupable": true,
+          "Aggregatable": true
+        },
+        {
+          "Name": "AnnualRevenue",
+          "Label": "年間売上",
+          "Type": "currency",
+          "Precision": 18,
+          "Nillable": true,
+          "Createable": true,
+          "Updateable": true,
+          "Filterable": true,
+          "Sortable": true,
+          "Aggregatable": true
+        },
+        {
+          "Name": "NumberOfEmployees",
+          "Label": "従業員数",
+          "Type": "int",
+          "Digits": 8,
+          "Nillable": true,
+          "Createable": true,
+          "Updateable": true,
+          "Filterable": true,
+          "Sortable": true,
+          "Groupable": true,
+          "Aggregatable": true
+        },
+        {
+          "Name": "Description",
+          "Label": "説明",
+          "Type": "textarea",
+          "Length": 32000,
+          "Nillable": true,
+          "Createable": true,
+          "Updateable": true,
+          "ExtraTypeInfo": "plaintextarea"
+        },
+        {
+          "Name": "BillingStreet",
+          "Label": "請求先町名・番地",
+          "Type": "textarea",
+          "Length": 255,
+          "Nillable": true,
+          "Createable": true,
+          "Updateable": true,
+          "Filterable": true,
+          "Sortable": true,
+          "Groupable": true,
+          "Aggregatable": true,
+          "CompoundFieldName": "BillingAddress"
+        },
+        {
+          "Name": "BillingCity",
+          "Label": "請求先市区郡",
+          "Type": "string",
+          "Length": 40,
+          "Nillable": true,
+          "Createable": true,
+          "Updateable": true,
+          "Filterable": true,
+          "Sortable": true,
+          "Groupable": true,
+          "Aggregatable": true,
+          "CompoundFieldName": "BillingAddress"
+        },
+        {
+          "Name": "BillingPostalCode",
+          "Label": "請求先郵便番号",
+          "Type": "string",
+          "Length": 20,
+          "Nillable": true,
+          "Createable": true,
+          "Updateable": true,
+          "Filterable": true,
+          "Sortable": true,
+          "Groupable": true,
+          "Aggregatable": true,
+          "CompoundFieldName": "BillingAddress"
+        },
+        {
+          "Name": "ParentId",
+          "Label": "親取引先 ID",
+          "Type": "reference",
+          "Length": 18,
+          "Nillable": true,
+          "Createable": true,
+          "Updateable": true,
+          "Filterable": true,
+          "Sortable": true,
+          "Groupable": true,
+          "Aggregatable": true,
+          "ReferenceTo": [
+            "Account"
+          ],
+          "RelationshipName": "Parent"
+        },
+        {
+          "Name": "OwnerId",
+          "Label": "所有者 ID",
+          "Type": "reference",
+          "Length": 18,
+          "Createable": true,
+          "Updateable": true,
+          "DefaultedOnCreate": true,
+          "Filterable": true,
+          "Sortable": true,
+          "Groupable": true,
+          "Aggregatable": true,
+          "ReferenceTo": [
+            "User"
+          ],
+          "RelationshipName": "Owner"
+        },
+        {
+          "Name": "AccountCode__c",
+          "Label": "取引先コード",
+          "Type": "string",
+          "Length": 20,
+          "Nillable": true,
+          "Createable": true,
+          "Updateable": true,
+          "Filterable": true,
+          "Sortable": true,
+          "Groupable": true,
+          "Aggregatable": true,
+          "ExternalId": true,
+          "Unique": true,
+          "CaseSensitive": true
+        },
+        {
+          "Name": "CreatedDate",
+          "Label": "作成日",
+          "Type": "datetime",
+          "DefaultedOnCreate": true,
+          "Filterable": true,
+          "Sortable": true,
+          "Aggregatable": true
+        },
+        {
+          "Name": "CreatedById",
+          "Label": "作成者 ID",
+          "Type": "reference",
+          "Length": 18,
+          "DefaultedOnCreate": true,
+          "Filterable": true,
+          "Sortable": true,
+          "Groupable": true,
+          "Aggregatable": true,
+          "ReferenceTo": [
+            "User"
+          ],
+          "RelationshipName": "CreatedBy"
+        },
+        {
+          "Name": "LastModifiedDate",
+          "Label": "最終更新日",
+          "Type": "datetime",
+          "DefaultedOnCreate": true,
+          "Filterable": true,
+          "Sortable": true,
+          "Aggregatable": true
+        },
+        {
+          "Name": "LastModifiedById",
+          "Label": "最終更新者 ID",
+          "Type": "reference",
+          "Length": 18,
+          "DefaultedOnCreate": true,
+          "Filterable": true,
+          "Sortable": true,
+          "Groupable": true,
+          "Aggregatable": true,
+          "ReferenceTo": [
+            "User"
+          ],
+          "RelationshipName": "LastModifiedBy"
+        },
+        {
+          "Name": "SystemModstamp",
+          "Label": "System Modstamp",
+          "Type": "datetime",
+          "DefaultedOnCreate": true,
+          "Filterable": true,
+          "Sortable": true,
+          "Aggregatable": true
+        }
+      ]
+    },
+    {
+      "Name": "Contact",
+      "Label": "取引先責任者",
+      "Createable": true,
+      "Updateable": true,
+      "Deletable": true,
+      "Fields": [
+        {
+          "Name": "Id",
+          "Label": "取引先責任者 ID",
+          "Type": "id",
+          "Length": 18,
+          "DefaultedOnCreate": true,
+          "Filterable": true,
+          "Sortable": true,
+          "Groupable": true,
+          "Aggregatable": true
+        },
+        {
+          "Name": "LastName",
+          "Label": "姓",
+          "Type": "string",
+          "Length": 80,
+          "Createable": true,
+          "Updateable": true,
+          "Filterable": true,
+          "Sortable": true,
+          "Groupable": true,
+          "Aggregatable": true
+        },
+        {
+          "Name": "FirstName",
+          "Label": "名",
+          "Type": "string",
+          "Length": 40,
+          "Nillable": true,
+          "Createable": true,
+          "Updateable": true,
+          "Filterable": true,
+          "Sortable": true,
+          "Groupable": true,
+          "Aggregatable": true
+        },
+        {
+          "Name": "Name",
+          "Label": "氏名",
+          "Type": "string",
+          "Length": 121,
+          "Nillable": true,
+          "Calculated": true,
+          "Filterable": true,
+          "Sortable": true,
+          "Groupable": true,
+          "Aggregatable": true,
+          "NameField": true
+        },
+        {
+          "Name": "AccountId",
+          "Label": "取引先 ID",
+          "Type": "reference",
+          "Length": 18,
+          "Nillable": true,
+          "Createable": true,
+          "Updateable": true,
+          "Filterable": true,
+          "Sortable": true,
+          "Groupable": true,
+          "Aggregatable": true,
+          "ReferenceTo": [
+            "Account"
+          ],
+          "RelationshipName": "Account"
+        },
+        {
+          "Name": "Title",
+          "Label": "役職",
+          "Type": "string",
+          "Length": 128,
+          "Nillable": true,
+          "Createable": true,
+          "Updateable": true,
+          "Filterable": true,
+          "Sortable": true,
+          "Groupable": true,
+          "Aggregatable": true
+        },
+        {
+          "Name": "Email",
+          "Label": "メール",
+          "Type": "email",
+          "Length": 80,
+          "Nillable": true,
+          "Createable": true,
+          "Updateable": true,
+          "Filterable": true,
+          "Sortable": true,
+          "Groupable": true,
+          "Aggregatable": true
+        },
+        {
+          "Name": "Phone",
+          "Label": "電話",
+          "Type": "phone",
+          "Length": 40,
+          "Nillable": true,
+          "Createable": true,
+          "Updateable": true,
+          "Filterable": true,
+          "Sortable": true,
+          "Groupable": true,
+          "Aggregatable": true
+        },
+        {
+          "Name": "Birthdate",
+          "Label": "誕生日",
+          "Type": "date",
+          "Nillable": true,
+          "Createable": true,
+          "Updateable": true,
+          "Filterable": true,
+          "Sortable": true,
+          "Groupable": true,
+          "Aggregatable": true
+        },
+        {
+          "Name": "DoNotCall",
+          "Label": "電話不可",
+          "Type": "boolean",
+          "Createable": true,
+          "Updateable": true,
+          "DefaultedOnCreate": true,
+          "Filterable": true,
+          "Sortable": true,
+          "Groupable": true
+        },
+        {
+          "Name": "OwnerId",
+          "Label": "所有者 ID",
+          "Type": "reference",
+          "Length": 18,
+          "Createable": true,
+          "Updateable": true,
+          "DefaultedOnCreate": true,
+          "Filterable": true,
+          "Sortable": true,
+          "Groupable": true,
+          "Aggregatable": true,
+          "ReferenceTo": [
+            "User"
+          ],
+          "RelationshipName": "Owner"
+        },
+        {
+          "Name": "CreatedDate",
+          "Label": "作成日",
+          "Type": "datetime",
+          "DefaultedOnCreate": true,
+          "Filterable": true,
+          "Sortable": true,
+          "Aggregatable": true
+        },
+        {
+          "Name": "CreatedById",
+          "Label": "作成者 ID",
+          "Type": "reference",
+          "Length": 18,
+          "DefaultedOnCreate": true,
+          "Filterable": true,
+          "Sortable": true,
+          "Groupable": true,
+          "Aggregatable": true,
+          "ReferenceTo": [
+            "User"
+          ],
+          "RelationshipName": "CreatedBy"
+        },
+        {
+          "Name": "LastModifiedDate",
+          "Label": "最終更新日",
+          "Type": "datetime",
+          "DefaultedOnCreate": true,
+          "Filterable": true,
+          "Sortable": true,
+          "Aggregatable": true
+        },
+        {
+          "Name": "LastModifiedById",
+          "Label": "最終更新者 ID",
+          "Type": "reference",
+          "Length": 18,
+          "DefaultedOnCreate": true,
+          "Filterable": true,
+          "Sortable": true,
+          "Groupable": true,
+          "Aggregatable": true,
+          "ReferenceTo": [
+            "User"
+          ],
+          "RelationshipName": "LastModifiedBy"
+        },
+        {
+          "Name": "SystemModstamp",
+          "Label": "System Modstamp",
+          "Type": "datetime",
+          "DefaultedOnCreate": true,
+          "Filterable": true,
+          "Sortable": true,
+          "Aggregatable": true
+        }
+      ]
+    },
+    {
+      "Name": "Delivery__c",
+      "Label": "納品",
+      "Custom": true,
+      "Createable": true,
+      "Updateable": true,
+      "Deletable": true,
+      "Fields": [
+        {
+          "Name": "Id",
+          "Label": "納品 ID",
+          "Type": "id",
+          "Length": 18,
+          "DefaultedOnCreate": true,
+          "Filterable": true,
+          "Sortable": true,
+          "Groupable": true,
+          "Aggregatable": true
+        },
+        {
+          "Name": "Name",
+          "Label": "納品名",
+          "Type": "string",
+          "Length": 80,
+          "Createable": true,
+          "Updateable": true,
+          "Filterable": true,
+          "Sortable": true,
+          "Groupable": true,
+          "Aggregatable": true,
+          "NameField": true
+        },
+        {
+          "Name": "No__c",
+          "Label": "納品番号",
+          "Type": "string",
+          "Length": 30,
+          "AutoNumber": true,
+          "DefaultedOnCreate": true,
+          "Filterable": true,
+          "Sortable": true,
+          "Groupable": true,
+          "Aggregatable": true
+        },
+        {
+          "Name": "Opportunity__c",
+          "Label": "商談",
+          "Type": "reference",
+          "Length": 18,
+          "Nillable": true,
+          "Createable": true,
+          "Updateable": true,
+          "Filterable": true,
+          "Sortable": true,
+          "Groupable": true,
+          "Aggregatable": true,
+          "ReferenceTo": [
+            "Opportunity"
+          ],
+          "RelationshipName": "Opportunity__r"
+        },
+        {
+          "Name": "DeliveryCode__c",
+          "Label": "納品コード",
+          "Type": "string",
+          "Length": 20,
+          "Nillable": true,
+          "Createable": true,
+          "Updateable": true,
+          "Filterable": true,
+          "Sortable": true,
+          "Groupable": true,
+          "Aggregatable": true,
+          "ExternalId": true,
+          "Unique": true
+        },
+        {
+          "Name": "ScheduledDate__c",
+          "Label": "予定日",
+          "Type": "date",
+          "Nillable": true,
+          "Createable": true,
+          "Updateable": true,
+          "Filterable": true,
+          "Sortable": true,
+          "Groupable": true,
+          "Aggregatable": true
+        },
+        {
+          "Name": "DeliveredAt__c",
+          "Label": "納品日時",
+          "Type": "datetime",
+          "Nillable": true,
+          "Createable": true,
+          "Updateable": true,
+          "Filterable": true,
+          "Sortable": true,
+          "Aggregatable": true
+        },
+        {
+          "Name": "DeliveryTime__c",
+          "Label": "希望時刻",
+          "Type": "time",
+          "Nillable": true,
+          "Createable": true,
+          "Updateable": true,
+          "Filterable": true,
+          "Sortable": true
+        },
+        {
+          "Name": "IsUrgent__c",
+          "Label": "至急",
+          "Type": "boolean",
+          "Createable": true,
+          "Updateable": true,
+          "DefaultedOnCreate": true,
+          "Filterable": true,
+          "Sortable": true,
+          "Groupable": true
+        },
+        {
+          "Name": "DiscountRate__c",
+          "Label": "値引率",
+          "Type": "percent",
+          "Precision": 5,
+          "Scale": 2,
+          "Nillable": true,
+          "Createable": true,
+          "Updateable": true,
+          "Filterable": true,
+          "Sortable": true,
+          "Aggregatable": true
+        },
+        {
+          "Name": "Quantity__c",
+          "Label": "数量",
+          "Type": "double",
+          "Precision": 18,
+          "Nillable": true,
+          "Createable": true,
+          "Updateable": true,
+          "Filterable": true,
+          "Sortable": true,
+          "Aggregatable": true
+        },
+        {
+          "Name": "Options__c",
+          "Label": "オプション",
+          "Type": "multipicklist",
+          "Length": 4099,
+          "Nillable": true,
+          "Createable": true,
+          "Updateable": true,
+          "Filterable": true,
+          "PicklistValues": [
+            {
+              "Value": "Gift",
+              "Label": "ギフト包装",
+              "Active": true
+            },
+            {
+              "Value": "Express",
+              "Label": "速達",
+              "Active": true
+            },
+            {
+              "Value": "Fragile",
+              "Label": "割れ物",
+              "Active": true
+            },
+            {
+              "Value": "Weekend",
+              "Label": "土日配達",
+              "Active": true
+            }
+          ]
+        },
+        {
+          "Name": "Status__c",
+          "Label": "状況",
+          "Type": "picklist",
+          "Length": 255,
+          "Nillable": true,
+          "Createable": true,
+          "Updateable": true,
+          "Filterable": true,
+          "Sortable": true,
+          "Groupable": true,
+          "Aggregatable": true,
+          "PicklistValues": [
+            {
+              "Value": "Planned",
+              "Label": "予定",
+              "Active": true,
+              "DefaultValue": true
+            },
+            {
+              "Value": "Shipped",
+              "Label": "出荷済み",
+              "Active": true
+            },
+            {
+              "Value": "Delivered",
+              "Label": "納品済み",
+              "Active": true
+            },
+            {
+              "Value": "Cancelled",
+              "Label": "取消",
+              "Active": true
+            }
+          ],
+          "RestrictedPicklist": true
+        },
+        {
+          "Name": "Notes__c",
+          "Label": "備考",
+          "Type": "textarea",
+          "Length": 32768,
+          "Nillable": true,
+          "Createable": true,
+          "Updateable": true,
+          "ExtraTypeInfo": "plaintextarea"
+        },
+        {
+          "Name": "CreatedDate",
+          "Label": "作成日",
+          "Type": "datetime",
+          "DefaultedOnCreate": true,
+          "Filterable": true,
+          "Sortable": true,
+          "Aggregatable": true
+        },
+        {
+          "Name": "CreatedById",
+          "Label": "作成者 ID",
+          "Type": "reference",
+          "Length": 18,
+          "DefaultedOnCreate": true,
+          "Filterable": true,
+          "Sortable": true,
+          "Groupable": true,
+          "Aggregatable": true,
+          "ReferenceTo": [
+            "User"
+          ],
+          "RelationshipName": "CreatedBy"
+        },
+        {
+          "Name": "LastModifiedDate",
+          "Label": "最終更新日",
+          "Type": "datetime",
+          "DefaultedOnCreate": true,
+          "Filterable": true,
+          "Sortable": true,
+          "Aggregatable": true
+        },
+        {
+          "Name": "LastModifiedById",
+          "Label": "最終更新者 ID",
+          "Type": "reference",
+          "Length": 18,
+          "DefaultedOnCreate": true,
+          "Filterable": true,
+          "Sortable": true,
+          "Groupable": true,
+          "Aggregatable": true,
+          "ReferenceTo": [
+            "User"
+          ],
+          "RelationshipName": "LastModifiedBy"
+        },
+        {
+          "Name": "SystemModstamp",
+          "Label": "System Modstamp",
+          "Type": "datetime",
+          "DefaultedOnCreate": true,
+          "Filterable": true,
+          "Sortable": true,
+          "Aggregatable": true
+        }
+      ]
+    },
+    {
+      "Name": "Opportunity",
+      "Label": "商談",
+      "Createable": true,
+      "Updateable": true,
+      "Deletable": true,
+      "Fields": [
+        {
+          "Name": "Id",
+          "Label": "商談 ID",
+          "Type": "id",
+          "Length": 18,
+          "DefaultedOnCreate": true,
+          "Filterable": true,
+          "Sortable": true,
+          "Groupable": true,
+          "Aggregatable": true
+        },
+        {
+          "Name": "Name",
+          "Label": "商談名",
+          "Type": "string",
+          "Length": 120,
+          "Createable": true,
+          "Updateable": true,
+          "Filterable": true,
+          "Sortable": true,
+          "Groupable": true,
+          "Aggregatable": true,
+          "NameField": true
+        },
+        {
+          "Name": "AccountId",
+          "Label": "取引先 ID",
+          "Type": "reference",
+          "Length": 18,
+          "Nillable": true,
+          "Createable": true,
+          "Updateable": true,
+          "Filterable": true,
+          "Sortable": true,
+          "Groupable": true,
+          "Aggregatable": true,
+          "ReferenceTo": [
+            "Account"
+          ],
+          "RelationshipName": "Account"
+        },
+        {
+          "Name": "StageName",
+          "Label": "フェーズ",
+          "Type": "picklist",
+          "Length": 40,
+          "Createable": true,
+          "Updateable": true,
+          "Filterable": true,
+          "Sortable": true,
+          "Groupable": true,
+          "Aggregatable": true,
+          "PicklistValues": [
+            {
+              "Value": "Prospecting",
+              "Label": "見込み",
+              "Active": true
+            },
+            {
+              "Value": "Qualification",
+              "Label": "評価",
+              "Active": true
+            },
+            {
+              "Value": "Proposal",
+              "Label": "提案",
+              "Active": true
+            },
+            {
+              "Value": "Negotiation",
+              "Label": "交渉",
+              "Active": true
+            },
+            {
+              "Value": "Closed Won",
+              "Label": "成立",
+              "Active": true
+            },
+            {
+              "Value": "Closed Lost",
+              "Label": "不成立",
+              "Active": true
+            },
+            {
+              "Value": "Legacy",
+              "Label": "旧フェーズ"
+            }
+          ],
+          "RestrictedPicklist": true
+        },
+        {
+          "Name": "Amount",
+          "Label": "金額",
+          "Type": "currency",
+          "Precision": 16,
+          "Scale": 2,
+          "Nillable": true,
+          "Createable": true,
+          "Updateable": true,
+          "Filterable": true,
+          "Sortable": true,
+          "Aggregatable": true
+        },
+        {
+          "Name": "Probability",
+          "Label": "確度 (%)",
+          "Type": "percent",
+          "Precision": 3,
+          "Nillable": true,
+          "Createable": true,
+          "Updateable": true,
+          "Filterable": true,
+          "Sortable": true,
+          "Aggregatable": true
+        },
+        {
+          "Name": "CloseDate",
+          "Label": "完了予定日",
+          "Type": "date",
+          "Createable": true,
+          "Updateable": true,
+          "Filterable": true,
+          "Sortable": true,
+          "Groupable": true,
+          "Aggregatable": true
+        },
+        {
+          "Name": "AmountWithTax__c",
+          "Label": "税込金額",
+          "Type": "currency",
+          "Precision": 18,
+          "Nillable": true,
+          "Calculated": true,
+          "Filterable": true,
+          "Sortable": true,
+          "Aggregatable": true
+        },
+        {
+          "Name": "IsPrivate",
+          "Label": "非公開",
+          "Type": "boolean",
+          "Createable": true,
+          "Updateable": true,
+          "DefaultedOnCreate": true,
+          "Filterable": true,
+          "Sortable": true,
+          "Groupable": true
+        },
+        {
+          "Name": "Description",
+          "Label": "説明",
+          "Type": "textarea",
+          "Length": 32000,
+          "Nillable": true,
+          "Createable": true,
+          "Updateable": true,
+          "ExtraTypeInfo": "plaintextarea"
+        },
+        {
+          "Name": "OwnerId",
+          "Label": "所有者 ID",
+          "Type": "reference",
+          "Length": 18,
+          "Createable": true,
+          "Updateable": true,
+          "DefaultedOnCreate": true,
+          "Filterable": true,
+          "Sortable": true,
+          "Groupable": true,
+          "Aggregatable": true,
+          "ReferenceTo": [
+            "User"
+          ],
+          "RelationshipName": "Owner"
+        },
+        {
+          "Name": "CreatedDate",
+          "Label": "作成日",
+          "Type": "datetime",
+          "DefaultedOnCreate": true,
+          "Filterable": true,
+          "Sortable": true,
+          "Aggregatable": true
+        },
+        {
+          "Name": "CreatedById",
+          "Label": "作成者 ID",
+          "Type": "reference",
+          "Length": 18,
+          "DefaultedOnCreate": true,
+          "Filterable": true,
+          "Sortable": true,
+          "Groupable": true,
+          "Aggregatable": true,
+          "ReferenceTo": [
+            "User"
+          ],
+          "RelationshipName": "CreatedBy"
+        },
+        {
+          "Name": "LastModifiedDate",
+          "Label": "最終更新日",
+          "Type": "datetime",
+          "DefaultedOnCreate": true,
+          "Filterable": true,
+          "Sortable": true,
+          "Aggregatable": true
+        },
+        {
+          "Name": "LastModifiedById",
+          "Label": "最終更新者 ID",
+          "Type": "reference",
+          "Length": 18,
+          "DefaultedOnCreate": true,
+          "Filterable": true,
+          "Sortable": true,
+          "Groupable": true,
+          "Aggregatable": true,
+          "ReferenceTo": [
+            "User"
+          ],
+          "RelationshipName": "LastModifiedBy"
+        },
+        {
+          "Name": "SystemModstamp",
+          "Label": "System Modstamp",
+          "Type": "datetime",
+          "DefaultedOnCreate": true,
+          "Filterable": true,
+          "Sortable": true,
+          "Aggregatable": true
+        }
+      ]
+    },
+    {
+      "Name": "OpportunityLineItem",
+      "Label": "商談品目",
+      "Createable": true,
+      "Updateable": true,
+      "Deletable": true,
+      "Fields": [
+        {
+          "Name": "Id",
+          "Label": "商談品目 ID",
+          "Type": "id",
+          "Length": 18,
+          "DefaultedOnCreate": true,
+          "Filterable": true,
+          "Sortable": true,
+          "Groupable": true,
+          "Aggregatable": true
+        },
+        {
+          "Name": "OpportunityId",
+          "Label": "商談 ID",
+          "Type": "reference",
+          "Length": 18,
+          "Createable": true,
+          "Filterable": true,
+          "Sortable": true,
+          "Groupable": true,
+          "Aggregatable": true,
+          "ReferenceTo": [
+            "Opportunity"
+          ],
+          "RelationshipName": "Opportunity"
+        },
+        {
+          "Name": "Name",
+          "Label": "品目名",
+          "Type": "string",
+          "Length": 255,
+          "Createable": true,
+          "Updateable": true,
+          "Filterable": true,
+          "Sortable": true,
+          "Groupable": true,
+          "Aggregatable": true,
+          "NameField": true
+        },
+        {
+          "Name": "Quantity",
+          "Label": "数量",
+          "Type": "double",
+          "Precision": 10,
+          "Scale": 2,
+          "Createable": true,
+          "Updateable": true,
+          "Filterable": true,
+          "Sortable": true,
+          "Aggregatable": true
+        },
+        {
+          "Name": "UnitPrice",
+          "Label": "単価",
+          "Type": "currency",
+          "Precision": 16,
+          "Scale": 2,
+          "Createable": true,
+          "Updateable": true,
+          "Filterable": true,
+          "Sortable": true,
+          "Aggregatable": true
+        },
+        {
+          "Name": "TotalPrice",
+          "Label": "合計金額",
+          "Type": "currency",
+          "Precision": 18,
+          "Scale": 2,
+          "Nillable": true,
+          "Calculated": true,
+          "Filterable": true,
+          "Sortable": true,
+          "Aggregatable": true
+        },
+        {
+          "Name": "ServiceDate",
+          "Label": "納期",
+          "Type": "date",
+          "Nillable": true,
+          "Createable": true,
+          "Updateable": true,
+          "Filterable": true,
+          "Sortable": true,
+          "Groupable": true,
+          "Aggregatable": true
+        },
+        {
+          "Name": "CreatedDate",
+          "Label": "作成日",
+          "Type": "datetime",
+          "DefaultedOnCreate": true,
+          "Filterable": true,
+          "Sortable": true,
+          "Aggregatable": true
+        },
+        {
+          "Name": "CreatedById",
+          "Label": "作成者 ID",
+          "Type": "reference",
+          "Length": 18,
+          "DefaultedOnCreate": true,
+          "Filterable": true,
+          "Sortable": true,
+          "Groupable": true,
+          "Aggregatable": true,
+          "ReferenceTo": [
+            "User"
+          ],
+          "RelationshipName": "CreatedBy"
+        },
+        {
+          "Name": "LastModifiedDate",
+          "Label": "最終更新日",
+          "Type": "datetime",
+          "DefaultedOnCreate": true,
+          "Filterable": true,
+          "Sortable": true,
+          "Aggregatable": true
+        },
+        {
+          "Name": "LastModifiedById",
+          "Label": "最終更新者 ID",
+          "Type": "reference",
+          "Length": 18,
+          "DefaultedOnCreate": true,
+          "Filterable": true,
+          "Sortable": true,
+          "Groupable": true,
+          "Aggregatable": true,
+          "ReferenceTo": [
+            "User"
+          ],
+          "RelationshipName": "LastModifiedBy"
+        },
+        {
+          "Name": "SystemModstamp",
+          "Label": "System Modstamp",
+          "Type": "datetime",
+          "DefaultedOnCreate": true,
+          "Filterable": true,
+          "Sortable": true,
+          "Aggregatable": true
+        }
+      ]
+    },
+    {
+      "Name": "ShippingHistory__c",
+      "Label": "出荷履歴",
+      "Custom": true,
+      "Createable": true,
+      "Updateable": true,
+      "Deletable": true,
+      "Fields": [
+        {
+          "Name": "Id",
+          "Label": "出荷履歴 ID",
+          "Type": "id",
+          "Length": 18,
+          "DefaultedOnCreate": true,
+          "Filterable": true,
+          "Sortable": true,
+          "Groupable": true,
+          "Aggregatable": true
+        },
+        {
+          "Name": "Name",
+          "Label": "出荷履歴名",
+          "Type": "string",
+          "Length": 80,
+          "Createable": true,
+          "Updateable": true,
+          "Filterable": true,
+          "Sortable": true,
+          "Groupable": true,
+          "Aggregatable": true,
+          "NameField": true
+        },
+        {
+          "Name": "Delivery__c",
+          "Label": "納品",
+          "Type": "reference",
+          "Length": 18,
+          "Nillable": true,
+          "Createable": true,
+          "Updateable": true,
+          "Filterable": true,
+          "Sortable": true,
+          "Groupable": true,
+          "Aggregatable": true,
+          "ReferenceTo": [
+            "Delivery__c"
+          ],
+          "RelationshipName": "Delivery__r"
+        },
+        {
+          "Name": "CreatedDate",
+          "Label": "作成日",
+          "Type": "datetime",
+          "DefaultedOnCreate": true,
+          "Filterable": true,
+          "Sortable": true,
+          "Aggregatable": true
+        },
+        {
+          "Name": "CreatedById",
+          "Label": "作成者 ID",
+          "Type": "reference",
+          "Length": 18,
+          "DefaultedOnCreate": true,
+          "Filterable": true,
+          "Sortable": true,
+          "Groupable": true,
+          "Aggregatable": true,
+          "ReferenceTo": [
+            "User"
+          ],
+          "RelationshipName": "CreatedBy"
+        },
+        {
+          "Name": "LastModifiedDate",
+          "Label": "最終更新日",
+          "Type": "datetime",
+          "DefaultedOnCreate": true,
+          "Filterable": true,
+          "Sortable": true,
+          "Aggregatable": true
+        },
+        {
+          "Name": "LastModifiedById",
+          "Label": "最終更新者 ID",
+          "Type": "reference",
+          "Length": 18,
+          "DefaultedOnCreate": true,
+          "Filterable": true,
+          "Sortable": true,
+          "Groupable": true,
+          "Aggregatable": true,
+          "ReferenceTo": [
+            "User"
+          ],
+          "RelationshipName": "LastModifiedBy"
+        },
+        {
+          "Name": "SystemModstamp",
+          "Label": "System Modstamp",
+          "Type": "datetime",
+          "DefaultedOnCreate": true,
+          "Filterable": true,
+          "Sortable": true,
+          "Aggregatable": true
+        }
+      ]
+    },
+    {
+      "Name": "Task",
+      "Label": "ToDo",
+      "Createable": true,
+      "Updateable": true,
+      "Deletable": true,
+      "Fields": [
+        {
+          "Name": "Id",
+          "Label": "ToDo ID",
+          "Type": "id",
+          "Length": 18,
+          "DefaultedOnCreate": true,
+          "Filterable": true,
+          "Sortable": true,
+          "Groupable": true,
+          "Aggregatable": true
+        },
+        {
+          "Name": "Subject",
+          "Label": "件名",
+          "Type": "combobox",
+          "Length": 255,
+          "Nillable": true,
+          "Createable": true,
+          "Updateable": true,
+          "Filterable": true,
+          "Sortable": true,
+          "Groupable": true,
+          "Aggregatable": true,
+          "NameField": true
+        },
+        {
+          "Name": "WhatId",
+          "Label": "関連先 ID",
+          "Type": "reference",
+          "Length": 18,
+          "Nillable": true,
+          "Createable": true,
+          "Updateable": true,
+          "Filterable": true,
+          "Sortable": true,
+          "Groupable": true,
+          "Aggregatable": true,
+          "ReferenceTo": [
+            "Account",
+            "Opportunity"
+          ],
+          "RelationshipName": "What"
+        },
+        {
+          "Name": "WhoId",
+          "Label": "名前 ID",
+          "Type": "reference",
+          "Length": 18,
+          "Nillable": true,
+          "Createable": true,
+          "Updateable": true,
+          "Filterable": true,
+          "Sortable": true,
+          "Groupable": true,
+          "Aggregatable": true,
+          "ReferenceTo": [
+            "Contact"
+          ],
+          "RelationshipName": "Who"
+        },
+        {
+          "Name": "ActivityDate",
+          "Label": "期日",
+          "Type": "date",
+          "Nillable": true,
+          "Createable": true,
+          "Updateable": true,
+          "Filterable": true,
+          "Sortable": true,
+          "Groupable": true,
+          "Aggregatable": true
+        },
+        {
+          "Name": "Status",
+          "Label": "状況",
+          "Type": "picklist",
+          "Length": 255,
+          "Createable": true,
+          "Updateable": true,
+          "DefaultedOnCreate": true,
+          "Filterable": true,
+          "Sortable": true,
+          "Groupable": true,
+          "Aggregatable": true,
+          "PicklistValues": [
+            {
+              "Value": "Not Started",
+              "Label": "未着手",
+              "Active": true,
+              "DefaultValue": true
+            },
+            {
+              "Value": "In Progress",
+              "Label": "進行中",
+              "Active": true
+            },
+            {
+              "Value": "Completed",
+              "Label": "完了",
+              "Active": true
+            }
+          ],
+          "RestrictedPicklist": true
+        },
+        {
+          "Name": "Priority",
+          "Label": "優先度",
+          "Type": "picklist",
+          "Length": 255,
+          "Nillable": true,
+          "Createable": true,
+          "Updateable": true,
+          "Filterable": true,
+          "Sortable": true,
+          "Groupable": true,
+          "Aggregatable": true,
+          "PicklistValues": [
+            {
+              "Value": "High",
+              "Label": "高",
+              "Active": true
+            },
+            {
+              "Value": "Normal",
+              "Label": "中",
+              "Active": true,
+              "DefaultValue": true
+            },
+            {
+              "Value": "Low",
+              "Label": "低",
+              "Active": true
+            }
+          ]
+        },
+        {
+          "Name": "OwnerId",
+          "Label": "所有者 ID",
+          "Type": "reference",
+          "Length": 18,
+          "Createable": true,
+          "Updateable": true,
+          "DefaultedOnCreate": true,
+          "Filterable": true,
+          "Sortable": true,
+          "Groupable": true,
+          "Aggregatable": true,
+          "ReferenceTo": [
+            "User"
+          ],
+          "RelationshipName": "Owner"
+        },
+        {
+          "Name": "CreatedDate",
+          "Label": "作成日",
+          "Type": "datetime",
+          "DefaultedOnCreate": true,
+          "Filterable": true,
+          "Sortable": true,
+          "Aggregatable": true
+        },
+        {
+          "Name": "CreatedById",
+          "Label": "作成者 ID",
+          "Type": "reference",
+          "Length": 18,
+          "DefaultedOnCreate": true,
+          "Filterable": true,
+          "Sortable": true,
+          "Groupable": true,
+          "Aggregatable": true,
+          "ReferenceTo": [
+            "User"
+          ],
+          "RelationshipName": "CreatedBy"
+        },
+        {
+          "Name": "LastModifiedDate",
+          "Label": "最終更新日",
+          "Type": "datetime",
+          "DefaultedOnCreate": true,
+          "Filterable": true,
+          "Sortable": true,
+          "Aggregatable": true
+        },
+        {
+          "Name": "LastModifiedById",
+          "Label": "最終更新者 ID",
+          "Type": "reference",
+          "Length": 18,
+          "DefaultedOnCreate": true,
+          "Filterable": true,
+          "Sortable": true,
+          "Groupable": true,
+          "Aggregatable": true,
+          "ReferenceTo": [
+            "User"
+          ],
+          "RelationshipName": "LastModifiedBy"
+        },
+        {
+          "Name": "SystemModstamp",
+          "Label": "System Modstamp",
+          "Type": "datetime",
+          "DefaultedOnCreate": true,
+          "Filterable": true,
+          "Sortable": true,
+          "Aggregatable": true
+        }
+      ]
+    },
+    {
+      "Name": "User",
+      "Label": "ユーザー",
+      "Fields": [
+        {
+          "Name": "Id",
+          "Label": "ユーザー ID",
+          "Type": "id",
+          "Length": 18,
+          "DefaultedOnCreate": true,
+          "Filterable": true,
+          "Sortable": true,
+          "Groupable": true,
+          "Aggregatable": true
+        },
+        {
+          "Name": "Name",
+          "Label": "氏名",
+          "Type": "string",
+          "Length": 121,
+          "Createable": true,
+          "Updateable": true,
+          "Filterable": true,
+          "Sortable": true,
+          "Groupable": true,
+          "Aggregatable": true,
+          "NameField": true
+        },
+        {
+          "Name": "Email",
+          "Label": "メール",
+          "Type": "email",
+          "Length": 128,
+          "Nillable": true,
+          "Createable": true,
+          "Updateable": true,
+          "Filterable": true,
+          "Sortable": true,
+          "Groupable": true,
+          "Aggregatable": true
+        },
+        {
+          "Name": "Department",
+          "Label": "部署",
+          "Type": "string",
+          "Length": 80,
+          "Nillable": true,
+          "Createable": true,
+          "Updateable": true,
+          "Filterable": true,
+          "Sortable": true,
+          "Groupable": true,
+          "Aggregatable": true
+        },
+        {
+          "Name": "IsActive",
+          "Label": "有効",
+          "Type": "boolean",
+          "Createable": true,
+          "Updateable": true,
+          "DefaultedOnCreate": true,
+          "Filterable": true,
+          "Sortable": true,
+          "Groupable": true
+        },
+        {
+          "Name": "CreatedDate",
+          "Label": "作成日",
+          "Type": "datetime",
+          "DefaultedOnCreate": true,
+          "Filterable": true,
+          "Sortable": true,
+          "Aggregatable": true
+        },
+        {
+          "Name": "CreatedById",
+          "Label": "作成者 ID",
+          "Type": "reference",
+          "Length": 18,
+          "DefaultedOnCreate": true,
+          "Filterable": true,
+          "Sortable": true,
+          "Groupable": true,
+          "Aggregatable": true,
+          "ReferenceTo": [
+            "User"
+          ],
+          "RelationshipName": "CreatedBy"
+        },
+        {
+          "Name": "LastModifiedDate",
+          "Label": "最終更新日",
+          "Type": "datetime",
+          "DefaultedOnCreate": true,
+          "Filterable": true,
+          "Sortable": true,
+          "Aggregatable": true
+        },
+        {
+          "Name": "LastModifiedById",
+          "Label": "最終更新者 ID",
+          "Type": "reference",
+          "Length": 18,
+          "DefaultedOnCreate": true,
+          "Filterable": true,
+          "Sortable": true,
+          "Groupable": true,
+          "Aggregatable": true,
+          "ReferenceTo": [
+            "User"
+          ],
+          "RelationshipName": "LastModifiedBy"
+        },
+        {
+          "Name": "SystemModstamp",
+          "Label": "System Modstamp",
+          "Type": "datetime",
+          "DefaultedOnCreate": true,
+          "Filterable": true,
+          "Sortable": true,
+          "Aggregatable": true
+        }
+      ]
+    }
+  ]
+}

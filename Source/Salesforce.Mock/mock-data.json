@@ -1,0 +1,286 @@
+// Salesforce のモックのデータ (架空のサンプル。実在の組織・人とは関係ありません)。書き方は Docs/SalesforceMock.md
+{
+  "apiVersion": "68.0",
+  "clientId": "mock-client-id",
+  "clientSecret": "mock-client-secret",
+  // 実行ユーザー (クライアント資格情報フローの Run As)。CreatedById / LastModifiedById / OwnerId の既定
+  "runAsUser": "integration",
+  // 初期データの作成日時の起点 (1 行ごとに 1 分ずつ進める。行に書けばその値)
+  "baseTime": "2026-01-05T00:00:00Z",
+  "objects": {
+    "User": {
+      "label": "ユーザー", "keyPrefix": "005", "createable": false, "updateable": false, "deletable": false,
+      "fields": {
+        "Name": {"type": "string", "label": "氏名", "length": 121, "nameField": true, "nillable": false},
+        "Email": {"type": "email", "label": "メール", "length": 128},
+        "Department": {"type": "string", "label": "部署", "length": 80},
+        "IsActive": {"type": "boolean", "label": "有効", "defaultValue": true}
+      }
+    },
+    "Account": {
+      "label": "取引先", "keyPrefix": "001",
+      "fields": {
+        "Name": {"type": "string", "label": "取引先名", "nameField": true, "nillable": false},
+        "Type": {"type": "picklist", "label": "取引先 種別", "length": 40, "picklistValues": [
+          {"value": "Prospect", "label": "見込み客"},
+          {"value": "Customer - Direct", "label": "顧客 - 直販"},
+          {"value": "Customer - Channel", "label": "顧客 - 代理店"},
+          {"value": "Channel Partner / Reseller", "label": "販売パートナー"},
+          {"value": "Other", "label": "その他"}
+        ]},
+        "Industry": {"type": "picklist", "label": "業種", "length": 40, "picklistValues": [
+          {"value": "Manufacturing", "label": "製造"},
+          {"value": "Retail", "label": "小売"},
+          {"value": "Technology", "label": "IT"},
+          {"value": "Logistics", "label": "物流"},
+          {"value": "Finance", "label": "金融"}
+        ]},
+        "Phone": {"type": "phone", "label": "電話"},
+        "Website": {"type": "url", "label": "Web サイト"},
+        "AnnualRevenue": {"type": "currency", "label": "年間売上", "precision": 18, "scale": 0},
+        "NumberOfEmployees": {"type": "int", "label": "従業員数", "digits": 8},
+        "Description": {"type": "textarea", "label": "説明", "length": 32000},
+        "BillingStreet": {"type": "textarea", "label": "請求先町名・番地", "compoundFieldName": "BillingAddress"},
+        "BillingCity": {"type": "string", "label": "請求先市区郡", "length": 40, "compoundFieldName": "BillingAddress"},
+        "BillingPostalCode": {"type": "string", "label": "請求先郵便番号", "length": 20, "compoundFieldName": "BillingAddress"},
+        "BillingAddress": {"type": "address", "label": "請求先住所", "filterable": true, "sortable": false, "groupable": false, "aggregatable": false, "createable": false, "updateable": false},
+        "ParentId": {"type": "reference", "label": "親取引先 ID", "referenceTo": "Account", "relationshipName": "Parent"},
+        "OwnerId": {"type": "reference", "label": "所有者 ID", "referenceTo": "User", "relationshipName": "Owner", "nillable": false, "defaultedOnCreate": true},
+        "AccountCode__c": {"type": "string", "label": "取引先コード", "length": 20, "unique": true, "caseSensitive": true, "externalId": true}
+      }
+    },
+    "Contact": {
+      "label": "取引先責任者", "keyPrefix": "003",
+      "fields": {
+        "LastName": {"type": "string", "label": "姓", "length": 80, "nillable": false},
+        "FirstName": {"type": "string", "label": "名", "length": 40},
+        "Name": {"type": "string", "label": "氏名", "length": 121, "nameField": true, "formula": {"kind": "concat", "fields": ["LastName", "FirstName"], "separator": " "}},
+        "AccountId": {"type": "reference", "label": "取引先 ID", "referenceTo": "Account", "relationshipName": "Account"},
+        "Title": {"type": "string", "label": "役職", "length": 128},
+        "Email": {"type": "email", "label": "メール"},
+        "Phone": {"type": "phone", "label": "電話"},
+        "Birthdate": {"type": "date", "label": "誕生日"},
+        "DoNotCall": {"type": "boolean", "label": "電話不可"},
+        "OwnerId": {"type": "reference", "label": "所有者 ID", "referenceTo": "User", "relationshipName": "Owner", "nillable": false, "defaultedOnCreate": true}
+      }
+    },
+    "Opportunity": {
+      "label": "商談", "keyPrefix": "006",
+      "fields": {
+        "Name": {"type": "string", "label": "商談名", "length": 120, "nameField": true, "nillable": false},
+        "AccountId": {"type": "reference", "label": "取引先 ID", "referenceTo": "Account", "relationshipName": "Account"},
+        // 設定の順 (並びと MIN / MAX はこの順)。Legacy は無効の値
+        "StageName": {"type": "picklist", "label": "フェーズ", "length": 40, "nillable": false, "restrictedPicklist": true, "picklistValues": [
+          {"value": "Prospecting", "label": "見込み"},
+          {"value": "Qualification", "label": "評価"},
+          {"value": "Proposal", "label": "提案"},
+          {"value": "Negotiation", "label": "交渉"},
+          {"value": "Closed Won", "label": "成立"},
+          {"value": "Closed Lost", "label": "不成立"},
+          {"value": "Legacy", "label": "旧フェーズ", "active": false}
+        ]},
+        "Amount": {"type": "currency", "label": "金額", "precision": 16, "scale": 2},
+        "Probability": {"type": "percent", "label": "確度 (%)", "precision": 3, "scale": 0},
+        "CloseDate": {"type": "date", "label": "完了予定日", "nillable": false},
+        "AmountWithTax__c": {"type": "currency", "label": "税込金額", "precision": 18, "scale": 0, "formula": {"kind": "multiply", "fields": ["Amount"], "factor": 1.1}},
+        "IsPrivate": {"type": "boolean", "label": "非公開"},
+        "Description": {"type": "textarea", "label": "説明", "length": 32000},
+        "OwnerId": {"type": "reference", "label": "所有者 ID", "referenceTo": "User", "relationshipName": "Owner", "nillable": false, "defaultedOnCreate": true}
+      }
+    },
+    "OpportunityLineItem": {
+      "label": "商談品目", "keyPrefix": "00k",
+      "fields": {
+        // 主従 (null 不可の参照): 商談を消すと品目も消える
+        "OpportunityId": {"type": "reference", "label": "商談 ID", "referenceTo": "Opportunity", "relationshipName": "Opportunity", "nillable": false, "updateable": false},
+        "Name": {"type": "string", "label": "品目名", "nameField": true, "nillable": false},
+        "Quantity": {"type": "double", "label": "数量", "precision": 10, "scale": 2, "nillable": false},
+        "UnitPrice": {"type": "currency", "label": "単価", "precision": 16, "scale": 2, "nillable": false},
+        "TotalPrice": {"type": "currency", "label": "合計金額", "precision": 18, "scale": 2, "formula": {"kind": "product", "fields": ["Quantity", "UnitPrice"]}},
+        "ServiceDate": {"type": "date", "label": "納期"}
+      }
+    },
+    "Task": {
+      "label": "ToDo", "keyPrefix": "00T",
+      "fields": {
+        "Subject": {"type": "combobox", "label": "件名", "nameField": true},
+        // 多態の参照 (referenceTo が 2 つ)。ドット記法は What.Id / What.Name / What.Type だけ
+        "WhatId": {"type": "reference", "label": "関連先 ID", "referenceTo": ["Account", "Opportunity"], "relationshipName": "What"},
+        "WhoId": {"type": "reference", "label": "名前 ID", "referenceTo": "Contact", "relationshipName": "Who"},
+        "ActivityDate": {"type": "date", "label": "期日"},
+        "Status": {"type": "picklist", "label": "状況", "nillable": false, "restrictedPicklist": true, "defaultedOnCreate": true, "picklistValues": [
+          {"value": "Not Started", "label": "未着手", "defaultValue": true},
+          {"value": "In Progress", "label": "進行中"},
+          {"value": "Completed", "label": "完了"}
+        ]},
+        "Priority": {"type": "picklist", "label": "優先度", "picklistValues": [
+          {"value": "High", "label": "高"},
+          {"value": "Normal", "label": "中", "defaultValue": true},
+          {"value": "Low", "label": "低"}
+        ]},
+        "OwnerId": {"type": "reference", "label": "所有者 ID", "referenceTo": "User", "relationshipName": "Owner", "nillable": false, "defaultedOnCreate": true}
+      }
+    },
+    "Delivery__c": {
+      "label": "納品", "labelPlural": "納品", "keyPrefix": "a01",
+      "fields": {
+        "Name": {"type": "string", "label": "納品名", "length": 80, "nameField": true, "nillable": false},
+        "No__c": {"type": "string", "label": "納品番号", "length": 30, "autoNumber": "D-{00000}"},
+        "Opportunity__c": {"type": "reference", "label": "商談", "referenceTo": "Opportunity", "relationshipName": "Opportunity__r"},
+        "DeliveryCode__c": {"type": "string", "label": "納品コード", "length": 20, "unique": true, "externalId": true},
+        "ScheduledDate__c": {"type": "date", "label": "予定日"},
+        "DeliveredAt__c": {"type": "datetime", "label": "納品日時"},
+        "DeliveryTime__c": {"type": "time", "label": "希望時刻"},
+        "IsUrgent__c": {"type": "boolean", "label": "至急"},
+        "DiscountRate__c": {"type": "percent", "label": "値引率", "precision": 5, "scale": 2},
+        "Quantity__c": {"type": "double", "label": "数量", "precision": 18, "scale": 0},
+        "Options__c": {"type": "multipicklist", "label": "オプション", "picklistValues": [
+          {"value": "Gift", "label": "ギフト包装"},
+          {"value": "Express", "label": "速達"},
+          {"value": "Fragile", "label": "割れ物"},
+          {"value": "Weekend", "label": "土日配達"}
+        ]},
+        "Status__c": {"type": "picklist", "label": "状況", "restrictedPicklist": true, "picklistValues": [
+          {"value": "Planned", "label": "予定", "defaultValue": true},
+          {"value": "Shipped", "label": "出荷済み"},
+          {"value": "Delivered", "label": "納品済み"},
+          {"value": "Cancelled", "label": "取消"}
+        ]},
+        // 長いテキストエリア (filterable / sortable / groupable / aggregatable でない)
+        "Notes__c": {"type": "textarea", "label": "備考", "length": 32768}
+      }
+    },
+    // 以下は既定の絞り込み (オブジェクトの一覧) を確かめるためのオブジェクト
+    "AccountFeed": {
+      "label": "取引先 フィード", "keyPrefix": "0D5", "layoutable": false, "createable": false, "updateable": false,
+      "associateEntityType": "Feed", "associateParentEntity": "Account",
+      "fields": {
+        "ParentId": {"type": "reference", "label": "親 ID", "referenceTo": "Account", "relationshipName": "Parent"},
+        "Body": {"type": "textarea", "label": "本文", "length": 10000}
+      }
+    },
+    "AccountHistory": {
+      "label": "取引先 履歴", "keyPrefix": "017", "layoutable": false, "createable": false, "updateable": false, "deletable": false,
+      "associateEntityType": "History", "associateParentEntity": "Account",
+      "fields": {
+        "AccountId": {"type": "reference", "label": "取引先 ID", "referenceTo": "Account", "relationshipName": "Account"},
+        "Field": {"type": "string", "label": "項目"}
+      }
+    },
+    "AppSetting__c": {
+      "label": "アプリ設定", "keyPrefix": "a02", "customSetting": true,
+      "fields": {
+        "Name": {"type": "string", "label": "名前", "length": 38, "nameField": true, "nillable": false},
+        "Value__c": {"type": "string", "label": "値"}
+      }
+    },
+    // 名前に History を含むが付随オブジェクトではない (名前では外さない)
+    "ShippingHistory__c": {
+      "label": "出荷履歴", "keyPrefix": "a03",
+      "fields": {
+        "Name": {"type": "string", "label": "出荷履歴名", "length": 80, "nameField": true, "nillable": false},
+        "Delivery__c": {"type": "reference", "label": "納品", "referenceTo": "Delivery__c", "relationshipName": "Delivery__r"}
+      }
+    },
+    "LegacyItem": {
+      "label": "旧品目", "keyPrefix": "0Lg", "deprecatedAndHidden": true,
+      "fields": {"Name": {"type": "string", "label": "名前", "nameField": true}}
+    },
+    "Organization": {
+      "label": "組織", "keyPrefix": "00D", "layoutable": false, "createable": false, "updateable": false, "deletable": false,
+      "fields": {"Name": {"type": "string", "label": "組織名", "nameField": true}}
+    },
+    "ProcessInfo": {
+      "label": "処理情報", "keyPrefix": "0Pi", "queryable": false, "layoutable": false, "createable": false, "updateable": false, "deletable": false,
+      "fields": {"Name": {"type": "string", "label": "名前", "nameField": true}}
+    }
+  },
+  "records": {
+    "User": [
+      {"$key": "integration", "Name": "連携ユーザー", "Email": "integration@example.com", "Department": "情報システム部"},
+      {"$key": "yamada", "Name": "山田 太郎", "Email": "taro.yamada@example.com", "Department": "営業部"},
+      {"$key": "sato", "Name": "佐藤 花子", "Email": "hanako.sato@example.com", "Department": "営業部"},
+      {"$key": "suzuki", "Name": "鈴木 一郎", "Email": "ichiro.suzuki@example.com", "Department": null, "IsActive": false}
+    ],
+    "Account": [
+      {"$key": "acme", "Name": "株式会社サンプル商事", "Type": "Customer - Direct", "Industry": "Manufacturing", "Phone": "03-1234-5678",
+        "Website": "https://www.example.com", "AnnualRevenue": 500000000, "NumberOfEmployees": 1200,
+        "Description": "基幹システムの更改を検討中。\n担当は情報システム部。", "BillingStreet": "千代田 1-1", "BillingCity": "東京都千代田区",
+        "BillingPostalCode": "100-0001", "OwnerId": "@yamada", "AccountCode__c": "ACC-001"},
+      {"$key": "logi", "Name": "東京ロジスティクス株式会社", "Type": "Customer - Channel", "Industry": "Logistics", "Phone": "03-9876-5432",
+        "AnnualRevenue": 120000000, "NumberOfEmployees": 300, "BillingCity": "東京都江東区", "ParentId": "@acme", "OwnerId": "@sato", "AccountCode__c": "ACC-002"},
+      // 引用符を含む名前・コードは大文字小文字だけ違う (caseSensitive の一意)・同じ時刻の行 (quote と同じ)
+      {"$key": "obrien", "Name": "O'Brien & Co.", "Type": "Prospect", "Industry": "Retail", "Phone": null, "OwnerId": "@yamada", "AccountCode__c": "acc-002",
+        "CreatedDate": "2026-01-05T00:10:00Z", "LastModifiedDate": "2026-01-05T00:10:00Z", "SystemModstamp": "2026-01-05T00:10:00Z"},
+      {"$key": "quote", "Name": "大阪\"テクノ\"有限会社", "Industry": "Technology", "ParentId": "@logi", "OwnerId": "@sato",
+        "CreatedDate": "2026-01-05T00:10:00Z", "LastModifiedDate": "2026-01-05T00:10:00Z", "SystemModstamp": "2026-01-05T00:10:00Z"},
+      // LIKE のエスケープの確かめ用 (% _ \ を含む)
+      {"$key": "special", "Name": "100%_達成ストア\\本店", "Type": "Other", "OwnerId": "@suzuki", "NumberOfEmployees": 12},
+      {"$key": "noinfo", "Name": "未分類の取引先"},
+      // 大文字小文字だけ違う値 (文字の比較は区別しない)・選択リストの外の小文字の値 (制限なしの選択リスト)
+      {"$key": "lower", "Name": "sample trading", "Type": "prospect", "Industry": "Retail", "NumberOfEmployees": 0}
+    ],
+    "Contact": [
+      {"$key": "c1", "LastName": "田中", "FirstName": "一郎", "AccountId": "@acme", "Title": "部長", "Email": "ichiro.tanaka@example.com", "Birthdate": "1985-04-01", "OwnerId": "@yamada"},
+      {"$key": "c2", "LastName": "高橋", "FirstName": "美咲", "AccountId": "@acme", "Email": "misaki.takahashi@example.com", "Birthdate": "1990-12-24", "OwnerId": "@yamada", "DoNotCall": true},
+      {"$key": "c3", "LastName": "伊藤", "FirstName": "健", "AccountId": "@logi", "Title": "課長", "OwnerId": "@sato"},
+      // 親 (取引先) の無い行
+      {"$key": "c4", "LastName": "渡辺", "FirstName": "直子", "Email": "naoko.watanabe@example.com"},
+      {"$key": "c5", "LastName": "O'Neil", "FirstName": "Mary", "AccountId": "@obrien", "Email": "mary.oneil@example.com"},
+      {"$key": "c6", "LastName": "小林", "FirstName": "翔", "Phone": "090-0000-0000"},
+      {"$key": "c7", "LastName": "加藤", "FirstName": "由美", "AccountId": "@quote", "Birthdate": "1990-12-24"}
+    ],
+    "Opportunity": [
+      {"$key": "o1", "Name": "サンプル商事 基幹システム更改", "AccountId": "@acme", "StageName": "Negotiation", "Amount": 12000000, "Probability": 60, "CloseDate": "2026-03-31", "OwnerId": "@yamada"},
+      {"$key": "o2", "Name": "サンプル商事 保守契約", "AccountId": "@acme", "StageName": "Closed Won", "Amount": 2400000, "Probability": 100, "CloseDate": "2026-01-15", "OwnerId": "@yamada"},
+      {"$key": "o3", "Name": "ロジスティクス 倉庫管理", "AccountId": "@logi", "StageName": "Proposal", "Amount": 5500000.5, "Probability": 40, "CloseDate": "2026-04-30", "OwnerId": "@sato"},
+      {"$key": "o4", "Name": "O'Brien 店舗什器", "AccountId": "@obrien", "StageName": "Prospecting", "Amount": null, "Probability": 10, "CloseDate": "2026-06-30", "IsPrivate": true},
+      // 親 (取引先) の無い商談
+      {"$key": "o5", "Name": "親なし 案件", "StageName": "Qualification", "Amount": 800000, "Probability": 20, "CloseDate": "2026-02-28", "OwnerId": "@sato"},
+      {"$key": "o6", "Name": "テクノ 失注案件", "AccountId": "@quote", "StageName": "Closed Lost", "Amount": 3000000, "Probability": 0, "CloseDate": "2026-01-31"},
+      // o2 と同じ完了予定日
+      {"$key": "o7", "Name": "同日クローズ A", "AccountId": "@logi", "StageName": "Closed Won", "Amount": 1000000, "Probability": 100, "CloseDate": "2026-01-15", "OwnerId": "@sato"},
+      // 1,000 万以上 (切り替え ExponentNumbers で指数表記になる)
+      {"$key": "o8", "Name": "大型案件", "AccountId": "@acme", "StageName": "Qualification", "Amount": 139000000, "Probability": 30, "CloseDate": "2026-09-30", "OwnerId": "@yamada"}
+    ],
+    "OpportunityLineItem": [
+      {"OpportunityId": "@o1", "Name": "サーバー機器", "Quantity": 2, "UnitPrice": 3500000, "ServiceDate": "2026-03-01"},
+      {"OpportunityId": "@o1", "Name": "導入作業", "Quantity": 1, "UnitPrice": 5000000},
+      {"OpportunityId": "@o2", "Name": "年間保守", "Quantity": 12, "UnitPrice": 200000, "ServiceDate": "2026-01-15"},
+      {"OpportunityId": "@o3", "Name": "ハンディ端末", "Quantity": 50, "UnitPrice": 80000.01},
+      {"OpportunityId": "@o3", "Name": "倉庫管理ソフト", "Quantity": 1.5, "UnitPrice": 999999.99},
+      {"OpportunityId": "@o8", "Name": "一式", "Quantity": 1, "UnitPrice": 139000000}
+    ],
+    "Task": [
+      {"Subject": "見積書を送付", "WhatId": "@o1", "WhoId": "@c1", "ActivityDate": "2026-01-10", "Status": "Completed", "OwnerId": "@yamada"},
+      {"Subject": "訪問日程の調整", "WhatId": "@acme", "Status": "In Progress", "OwnerId": "@yamada"},
+      {"Subject": "フォロー電話", "WhoId": "@c4", "ActivityDate": "2026-02-01", "Priority": "Low"},
+      {"Subject": "契約書レビュー", "WhatId": "@o3", "Priority": "High", "OwnerId": "@sato"}
+    ],
+    "Delivery__c": [
+      {"$key": "d1", "Name": "初回納品", "Opportunity__c": "@o2", "DeliveryCode__c": "DLV-0001", "ScheduledDate__c": "2026-01-20",
+        "DeliveredAt__c": "2026-01-20T01:30:00Z", "DeliveryTime__c": "10:30:00.000Z", "IsUrgent__c": true, "DiscountRate__c": 5.5,
+        "Quantity__c": 10, "Options__c": "Gift;Express", "Status__c": "Delivered", "Notes__c": "受領印あり。\n次回は午前中を希望。"},
+      // d1 と同じ納品日時
+      {"$key": "d2", "Name": "追加納品", "Opportunity__c": "@o2", "DeliveryCode__c": "DLV-0002", "ScheduledDate__c": "2026-02-01",
+        "DeliveredAt__c": "2026-01-20T01:30:00Z", "Quantity__c": 5, "Options__c": "Fragile", "Status__c": "Shipped"},
+      {"$key": "d3", "Name": "倉庫向け 第1便", "Opportunity__c": "@o3", "DeliveryCode__c": "DLV-0003", "ScheduledDate__c": "2026-04-10", "Status__c": "Planned"},
+      // 親 (商談) の無い納品
+      {"$key": "d4", "Name": "親なし納品", "DeliveryCode__c": "DLV-0004", "Options__c": "Express;Weekend", "Status__c": "Cancelled"},
+      // UTC 15:30 (日本時間では翌日 0:30)。日の区切りの確かめ用
+      {"$key": "d5", "Name": "深夜便", "Opportunity__c": "@o7", "DeliveryCode__c": "dlv-0005", "ScheduledDate__c": "2026-01-15",
+        "DeliveredAt__c": "2026-01-15T15:30:00Z", "DeliveryTime__c": "23:45:30.500Z", "Quantity__c": 1, "Status__c": "Delivered"},
+      {"$key": "d6", "Name": "特急・割れ物", "Opportunity__c": "@o1", "DeliveryCode__c": "DLV-0006", "ScheduledDate__c": "2026-01-15",
+        "DeliveredAt__c": "2026-01-15T14:59:59Z", "IsUrgent__c": true, "DiscountRate__c": 12.25, "Quantity__c": 3, "Options__c": "Express;Fragile;Gift", "Status__c": "Shipped"}
+    ],
+    "AppSetting__c": [
+      {"Name": "Default", "Value__c": "1"}
+    ],
+    "ShippingHistory__c": [
+      {"Name": "出荷 1", "Delivery__c": "@d1"}
+    ],
+    "Organization": [
+      {"Name": "サンプル株式会社 (モック)"}
+    ]
+  }
+}

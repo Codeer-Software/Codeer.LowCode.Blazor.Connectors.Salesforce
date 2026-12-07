@@ -1,0 +1,86 @@
+{
+  "IsApplicationRoot": true,
+  "Name": "Main",
+  "Left": {
+    "IsVisible": true,
+    "Home": {
+      "Type": "Text",
+      "Text": "Home"
+    },
+    "Links": [
+      {
+        "Title": "取引先",
+        "Module": "Account"
+      },
+      {
+        "Title": "取引先責任者",
+        "Module": "Contact"
+      },
+      {
+        "Title": "商談",
+        "Module": "Opportunity",
+        "ListPageDesign": {
+          "ListFieldDesign": {
+            "CanNavigateToDetail": true,
+            "SearchCondition": {
+              "LimitCount": 50,
+              "SortConditions": [
+                {
+                  "Variable": "Account.Name.Value"
+                },
+                {
+                  "Variable": "CloseDate.Value",
+                  "IsDescending": true
+                }
+              ]
+            },
+            "PagerPosition": "Bottom",
+            "CanDelete": true,
+            "Name": "",
+            "TypeFullName": "Codeer.LowCode.Blazor.Repository.Design.ListFieldDesign"
+          }
+        }
+      },
+      {
+        "Title": "納品",
+        "Module": "Delivery"
+      },
+      {
+        "Title": "取引先別の商談金額",
+        "Module": "SalesByAccount",
+        "ModulePageType": "Detail"
+      },
+      {
+        "Title": "ユーザー",
+        "Module": "AppUser"
+      }
+    ],
+    "Foreground": "#ffffff",
+    "BackgroundStart": "#052767",
+    "BackgroundEnd": "#3a0647"
+  },
+  "Right": {
+    "Foreground": "#ffffff",
+    "BackgroundStart": "#052767",
+    "BackgroundEnd": "#3a0647"
+  },
+  "Header": {
+    "Foreground": "#000000",
+    "Background": "#f8f9fa"
+  },
+  "TopPageModuleDesign": {
+    "Module": "Home",
+    "ListPageDesign": {
+      "ListFieldDesign": {
+        "SearchCondition": {
+          "LimitCount": 50
+        },
+        "PagerPosition": "Bottom",
+        "CanDelete": true,
+        "Name": "",
+        "TypeFullName": "Codeer.LowCode.Blazor.Repository.Design.ListFieldDesign"
+      }
+    }
+  },
+  "TopPageModule": "Home"
+}

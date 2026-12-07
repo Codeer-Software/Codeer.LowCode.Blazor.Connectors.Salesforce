@@ -1,0 +1,21 @@
+{
+  "Name": "DeliveryStatus",
+  "Members": [
+    {
+      "Name": "Planned",
+      "DisplayText": "予定"
+    },
+    {
+      "Name": "Shipped",
+      "DisplayText": "出荷済み"
+    },
+    {
+      "Name": "Delivered",
+      "DisplayText": "納品済み"
+    },
+    {
+      "Name": "Cancelled",
+      "DisplayText": "取消"
+    }
+  ]
+}
