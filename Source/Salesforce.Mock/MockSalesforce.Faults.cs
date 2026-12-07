@@ -75,11 +75,11 @@ namespace Salesforce.Mock
         public void DelayNext(TimeSpan delay, int count = 1, string? method = null, string? pathContains = null)
             => AddFault(new Fault { Timing = FaultTiming.Delay, Delay = delay, Remaining = count, Method = method, PathContains = pathContains });
 
-        /// <summary>次の count 回の書き込み (sobjects の POST / PATCH / DELETE のうち成功したもの) を、実行したうえで status のエラーにする。</summary>
+        /// <summary>次の count 回の書き込み (sobjects の POST / PATCH / DELETE とアクションの実行のうち成功したもの) を、実行したうえで status のエラーにする。</summary>
         public void FailAfterWrite(int status = 500, int count = 1, string? method = null)
             => AddFault(new Fault { Timing = FaultTiming.AfterWrite, Status = status, Remaining = count, Method = method });
 
-        /// <summary>次の count 回の書き込み (成功したもの) を、実行したうえで接続を切る (応答を返す前に切る)。</summary>
+        /// <summary>次の count 回の書き込み (アクションの実行も。成功したもの) を、実行したうえで接続を切る (応答を返す前に切る)。</summary>
         public void DisconnectAfterWrite(int count = 1, string? method = null)
             => AddFault(new Fault { Timing = FaultTiming.AfterWrite, Disconnect = true, Remaining = count, Method = method });
 

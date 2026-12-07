@@ -22,7 +22,7 @@ namespace Codeer.LowCode.Blazor.Connectors.Salesforce.Server
 
         //続き (nextRecordsUrl) をたどって読む。take があればその行数まで、maxRows を超えたらエラー (黙って切り捨てない)。
         //続きがあるかは done だけで決める (行数の少ない応答を最後と見なさない)
-        static async Task<List<JsonElement>> QueryAllAsync(SalesforceConnection connection, string soql, int? take, int? maxRows)
+        internal static async Task<List<JsonElement>> QueryAllAsync(SalesforceConnection connection, string soql, int? take, int? maxRows)
         {
             var rows = new List<JsonElement>();
             var page = await connection.QueryAsync(soql);

@@ -8,6 +8,7 @@ Salesforce をデータソースの 1 つとして登録すると、DB のテー
 - 読み出し・検索・集計は SOQL (REST API の `query`)、作成・更新・削除は REST API の sObject の操作
 - 認証は OAuth 2.0 のクライアント資格情報フロー (連携用の実行ユーザー 1 人の権限で読み書きします)
 - オブジェクトと項目の定義 (メタ情報) はデザイナで取り込み、デザインと一緒にアプリへ配ります (アプリの実行中に定義を取りに行きません)
+- レコードに付いたファイル (Salesforce Files) は専用のフィールドで、一覧・追加・ダウンロード・関連付けを外す
 - Salesforce 側へのコードの配備 (Apex・パッケージ) は不要
 
 > この版は実物の Salesforce 組織での動作確認がまだ済んでいません (手元のモックでだけ確かめています)。Developer Edition や Sandbox で動作を確かめてから使ってください。
@@ -18,8 +19,7 @@ Salesforce をデータソースの 1 つとして登録すると、DB のテー
 |---|---|
 | `Codeer.LowCode.Blazor.Connectors.Salesforce.Server` | アプリ (サーバー) |
 | `Codeer.LowCode.Blazor.Connectors.Salesforce.Designer` | デザイナ |
-
-クライアント (Blazor) に入れるものはありません。
+| `Codeer.LowCode.Blazor.Connectors.Salesforce` | クライアント (Blazor) とアプリ (サーバー)。ファイルのフィールドを使うときだけ |
 
 ## Salesforce 側の準備
 
@@ -81,6 +81,9 @@ var db = new DbAccessor(dataSources) { Connectors = SalesforceDesignerInitialize
 デザイナのアプリの `OnStartup` で、`base.OnStartup(e)` の前に `SalesforceDesignerInitializer.Initialize(DesignerEnvironment)`、後に `SalesforceDesignerInitializer.Setup(DesignerEnvironment)` を呼びます。
 `Initialize` は AI 用の仕様ドキュメント (`Salesforce.md`) を登録し、`Setup` はメニュー Tools > Salesforce のメタ情報を更新 と、接続文字列の誤り・メタ情報が無いときのデザインチェックを足します。
 
+ファイルのフィールドを使うときは、クライアント (Blazor) とサーバーに `Codeer.LowCode.Blazor.Connectors.Salesforce` を追加し、起動時に `SalesforceFieldsInitializer.Initialize()` を呼びます
+(クライアントとサーバーの両方。デザイナは `.Designer` が呼びます)。ダウンロードの口はアプリに置きます。手順は下の「ファイル (Salesforce Files)」にあります。
+
 `SalesforceConnection` は HTTP の接続とアクセストークンを持ちます。`FromDataSources` は同じ設定に同じ接続を返すので、要求ごとに呼んで構いません。
 
 ## メタ情報の更新
@@ -109,6 +112,76 @@ Salesforce でオブジェクトや項目・選択リストの値を変えたら
 `base64`・`address`・`location` などの型の項目は取り込みません (住所は構成する項目 `BillingCity` などを使います)。
 表示ラベルではなく API 名 (`Account`・`Delivery__c`・`Status__c`) がモジュールのテーブル名・列名になります。
 
+## フロー・Apex の実行
+
+ExecuteSqlField のストアドプロシージャで、Salesforce の**自動起動フロー**と**呼び出し可能 Apex** (`@InvocableMethod` のクラス) を実行できます。
+ExecuteSqlField の種類をストアドプロシージャにし、文に処理の名前を書きます。
+
+| 文 | 実行するもの |
+|---|---|
+| `flow/<フローの API 名>` | 自動起動フロー (`POST actions/custom/flow/<API 名>`) |
+| `apex/<クラス名>` | 呼び出し可能 Apex (`POST actions/custom/apex/<クラス名>`) |
+
+- 名前に使えるのは英数字と `_` です (名前空間つきの `ns__Name` も可)。ほかの形の文はエラーになり、Salesforce には送りません。Apex REST (`/services/apexrest/...`) は呼べません
+- 入力・入出力のパラメータが、フローの入力の変数・Apex の引数になります (パラメータの名前 = 変数名)。値の書き方は保存と同じです (日付 `yyyy-MM-dd`・日時は UTC・数値・true / false・空は null)
+- 出力・入出力のパラメータには、フローの出力の変数の同じ名前の値が入ります (無ければ空)。Apex の戻り値 (`output`) は「実行の結果」と方向が戻り値のパラメータに入ります
+- 出力の値は Salesforce が返した JSON の値のまま (文字・数・真偽) です。日時は文字で返るので、TextField で受けてください
+  (DateTimeField に結ぶと、本体がサーバーのタイムゾーンの時刻として読むので、時刻がずれます)
+- フロー・Apex が失敗した (`isSuccess` が false) ときは、保存がエラーになります (`SalesforceException`。種類は `InvalidRequest`・メッセージに Salesforce のエラーの文言)。無い名前は `SalesforceErrorKind.NotFound` です。
+  利用者の画面に出す文言はアプリ (ホスト) が決めます。Example は、本番では種類ごとの固定の文言を出し、Salesforce の文言はログに残します (開発時は原文を出します)
+- 日時の引数は UTC で送ります。値の `DateTime` の Kind が Unspecified のときは、UTC の時刻として送ります (Local は UTC に換算します)。
+  表を持たない実行用のモジュールの DateTimeField は、`SaveAsUtc` をオンにしてください (オフだと、画面の時刻がそのまま UTC の時刻として送られます)
+- 実行は送り直しません。応答を受け取れなかったときは「結果が分からない」エラーです。トランザクションに入らないので、行の保存と一緒に動かす設定で処理が失敗しても、先に書いた行は残ります (`UnrevertedRecords` で分かります)
+- 連携用の実行ユーザーに、フローの実行・Apex クラスへのアクセスの権限が要ります
+
+表を持たない実行用のモジュール (入力のフィールド・結果のフィールド・ボタンだけ) に置くと、ボタンでフローだけを動かせます。見本は Example の `AccountCountFlow` です。
+
+## ファイル (Salesforce Files)
+
+レコードに付いたファイルを、**Salesforce のファイルのフィールド** (`SalesforceFilesField`) で一覧・追加・ダウンロード・関連付けを外す、ができます。
+
+ファイルを付けられるオブジェクトには、メタ情報の更新で疑似の列 `Files` ができます (付けられるかどうかは Salesforce の `ContentDocumentLink` の定義から決めます。連携用の実行ユーザーにその定義が見えなければ、どのオブジェクトにもできません)。
+デザイナでこの列からフィールドを作ると、Salesforce のファイルのフィールドになります。手で置くときは、ツールボックスの「Salesforce のファイル」を置いて `DbColumn` を `Files` にします。
+
+| 設定 | 内容 |
+|---|---|
+| `DbColumn` | `Files` |
+| `MaxFileSizeMB` | 1 ファイルの大きさの上限 (MB。既定 10)。超えたファイルは画面で足せません |
+
+- 足したファイル・外したファイルは、レコードの保存で Salesforce に送ります。レコードのほかの項目を保存した後に、外す → 足す の順です
+- **外すのはレコードとの関連付けだけです。** ファイルそのものは Salesforce に残ります (ほかのレコードにも付いていれば、そちらはそのままです)
+- 途中で失敗すると保存はエラー (`SalesforceErrorKind.WriteResultUnknown`) になりますが、レコードの項目と、そこまでに外した・足したファイルは保存されたままです (送り直しません)。画面を読み直して確かめてください。
+  新規のレコードでこのエラーになったときは、レコードは作られています (そのまま保存し直すと、もう 1 件できます)
+- 外すファイルが、もうそのレコードに付いていない (ほかの人が先に外した・前の保存で外れていた) ときは、エラーにせず飛ばします
+- 0 バイトのファイルは足せません
+- **1 回の保存で足せる大きさの目安は、合計で約 20 MB です。** 足したファイルは全部、Base64 にして 1 つの保存の要求に入ります (約 1.4 倍になります)。ASP.NET Core の要求の本文の既定の上限は約 28.6 MB です。
+  同じモジュールに ExecuteSqlField か JsonField があると、値が保存の要求に 2 回入るので、目安は約 10 MB です。
+  それより多く足すときは、アプリ (ホスト) で保存の口の本文の上限を上げてください (コネクターは合計を確かめません)。Salesforce 側の上限は 1 ファイル 37.5 MB (JSON の本文の Base64 で送る場合) です
+- 一覧に出る名前は、Salesforce のタイトルに拡張子を付けたものです。名前 → 関連付けの Id の順に並びます
+- `Files` の列は検索・並び・集計・LinkField / ListField の結び付けには使えません (エラーになります)。一覧のレイアウトに置くと、行ごとのファイルを 1 回の照会でまとめて読みます。
+  一覧の列にするなら、その列の並べ替えをオフにしてください (`CanUserSort: false`。オンのまま見出しを押すとエラーになります)
+- レコードのコピーではファイルを写しません。レコードを削除しても、コネクターはファイルに何もしません
+- 連携用の実行ユーザーに見えるファイルだけが出ます。利用者ごとの権限は、モジュールとこのフィールドの権限で決めます
+
+### ダウンロードの口
+
+フィールドは `api/salesforce/files/download?module=...&id=...&field=...&versionId=...` (`SalesforceFilesFieldDesign.DownloadUrl`) を GET します。アプリ (サーバー) にこの口を置き、`SalesforceFiles.GetFileAsync` を呼びます。
+`GetFileAsync` は、利用者の権限でそのレコードとフィールドを読めて、`versionId` がそのレコードのファイルのときだけ中身を返します (それ以外は null)。
+
+```csharp
+[Authorize]
+[HttpGet(SalesforceFilesFieldDesign.DownloadUrl)]
+public async Task<IActionResult> DownloadAsync(string? module, string? id, string? field, string? versionId)
+{
+    var file = await SalesforceFiles.GetFileAsync(dbAccessor, moduleDataIO, designData, module, id, field, versionId);
+    if (file == null) return NotFound();
+    Response.Headers.XContentTypeOptions = "nosniff";
+    return File(file.Content, "application/octet-stream", fileName);  //fileName は file.FileName からパスの区切り・制御文字を外したもの
+}
+```
+
+見本は Example の `LowCodeApp.Server/Controllers/SalesforceFilesController.cs` です。ブラウザで開かせず保存させる (`application/octet-stream`・添付・`nosniff`) ようにしてください。名前は利用者が付けたものです。
+
 ## 動きと制限
 
 - **保存はレコード 1 件ごとに確定します。** 1 回の保存で複数のレコードを書く画面 (親と子の一覧) で途中が失敗すると、そこまでに書いたレコードは残ります。
@@ -135,7 +208,7 @@ Salesforce でオブジェクトや項目・選択リストの値を変えたら
 - 重複なしの件数・最小・最大は、大文字・小文字を区別しない文字の項目 (選択リストも) では行を読んでコネクターが集計します (`MaxRows` まで。重複なしの件数は大文字・小文字だけ違う値を 1 つと数えます)。
   LinkField 越しのチェックボックスを軸にした集計も、リンク先が無い行がありうるときは行を読んで集計します (リンク先が無い行は空欄の組)
 - 1 回の照会の URL が長すぎる (値の多い条件など) ときは、照会を分けます
-- 使えないもの: QueryField のモジュール・ExecuteSqlField (SQL もストアドプロシージャも)・退避つきの削除・ファイル (Salesforce Files)・レコードタイプごとの選択リストの候補・外部 ID での upsert・フロー / Apex の実行・
+- 使えないもの: QueryField のモジュール・SQL 文の ExecuteSqlField (ストアドプロシージャはフロー・Apex の実行。上記)・Apex REST・退避つきの削除・ファイルそのものの削除と版の履歴・レコードタイプごとの選択リストの候補・外部 ID での upsert・
   利用者本人の Salesforce の権限での読み書き。予定は [Docs/TODO.md](Docs/TODO.md) にあります
 
 ## モックとサンプル

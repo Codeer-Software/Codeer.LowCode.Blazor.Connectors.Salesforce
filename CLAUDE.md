@@ -3,7 +3,7 @@
 ## プロジェクト概要
 
 Codeer.LowCode.Blazor (CLB) のモジュールを Salesforce のオブジェクト (標準オブジェクト・カスタムオブジェクト) に結び付けるコネクター。
-NuGet パッケージ `Codeer.LowCode.Blazor.Connectors.Salesforce.Server` / `Codeer.LowCode.Blazor.Connectors.Salesforce.Designer` (MIT) として配布する。
+NuGet パッケージ `Codeer.LowCode.Blazor.Connectors.Salesforce.Server` / `Codeer.LowCode.Blazor.Connectors.Salesforce.Designer` / `Codeer.LowCode.Blazor.Connectors.Salesforce` (クライアント用。ファイルのフィールド) (MIT) として配布する。
 
 - **ターゲット**: .NET 8.0 / C# (Nullable 有効, ImplicitUsings 有効)。Example の Web アプリだけ net10
 - **本体リポジトリ**: `C:\tfs\codeer\Codeer.LowCode.Blazor` (参照用、直接編集しない)。本体は NuGet パッケージで参照する
@@ -19,17 +19,19 @@ NuGet パッケージ `Codeer.LowCode.Blazor.Connectors.Salesforce.Server` / `Co
 Source/
 ├── Codeer.LowCode.Blazor.Connectors.Salesforce.slnx
 ├── Codeer.LowCode.Blazor.Connectors.Salesforce.Server/   # サーバー側ライブラリ (WPF・ASP.NET に依存しない)
-│   ├── SalesforceConnector.cs           # 本体の IDataSourceConnector の実装 (公開の入口)。表の定義・読み出し・集計・作成・更新・削除
-│   ├── SalesforceConnection.cs          # 接続 1 つ: トークン・送信 (再試行・エラーの分類)・メタ情報の読み出し (versions / sobjects / describe)・照会・行の作成 / 更新 / 削除
+│   ├── SalesforceConnector.cs           # 本体の IDataSourceConnector / IDataSourceProcedureConnector の実装 (公開の入口)。表の定義・読み出し・集計・作成・更新・削除・フロー / Apex の実行 (CallProcedureAsync)。ファイルの列 (Files) の読み書きもここで差し込む
+│   ├── SalesforceConnection.cs          # 接続 1 つ: トークン・送信 (再試行・エラーの分類)・メタ情報の読み出し (versions / sobjects / describe)・照会・行の作成 / 更新 / 削除・アクションの実行 (InvokeActionAsync)
 │   ├── SalesforceConnectionSettings.cs  # ConnectionString "Provider=Salesforce;..." の読み取り
 │   ├── SalesforceTableDefinition.cs     # describe → 表と列の定義 (型の対応・読み取り専用・filterable / sortable などの性質)
 │   ├── SalesforceMetadataFile.cs        # 定義を保存したファイル (デザインのサーバー専用ファイル。デザイナ = FromProject / アプリ = FromDeployedDesign・UpdateAsync で更新)
 │   ├── SoqlBuilder.cs                   # 本体の部品 (ConnectorSelectQuery / ConnectorAggregateQuery / 条件) → 読み出し・集計の計画
 │   ├── Soql.cs                          # 計画と条件の構文木 (FilterNode)・WHERE / ORDER BY の書き出し・リテラル・値の読み取り
 │   ├── SoqlExecutor.cs                  # 計画の実行 (値を集める条件の読み替え・照会の分割・メモリでの並び / 結合 / 集計・OFFSET 2,000 より先のページ)
+│   ├── SalesforceFiles.cs               # ファイル (Salesforce Files): 列 Files の値の読み書き (関連付けの照会・追加・外す) と、ダウンロード (GetFileAsync = 公開の入口。権限つきで行を読んでから中身を取る) / SalesforceFile.cs = その戻り値
 │   └── SalesforceException.cs           # SalesforceErrorKind (NotSupported / Authentication / NotFound / InvalidRequest / ServiceUnavailable / WriteResultUnknown / LimitExceeded / Unknown)
+├── Codeer.LowCode.Blazor.Connectors.Salesforce/          # クライアント用 (Razor クラスライブラリ)。ファイルのフィールド (SalesforceFilesFieldDesign / Data / SalesforceFilesField / Component) と SalesforceFieldsInitializer
 ├── Codeer.LowCode.Blazor.Connectors.Salesforce.Designer/ # デザイナ用 (WPF)。SpecDocs の登録・メタ情報の更新メニュー・デザイナ用のコネクター
-│   ├── SalesforceDesignerInitializer.cs # Initialize(env) = SpecDocs の登録 / Setup(env) = Tools のメニュー (メタ情報の更新) とデザインチェックの案内 / CreateConnectors (DbAccessor の Connectors に渡すコネクター。定義はプロジェクトのサーバー専用ファイルから読む)
+│   ├── SalesforceDesignerInitializer.cs # Initialize(env) = SpecDocs の登録とフィールドの読み込み / Setup(env) = Tools のメニュー (メタ情報の更新)・デザインチェックの案内・列 Files (型の名前 salesforce_files) → ファイルのフィールドの対応 (AddDbColumnTransformHandler) / CreateConnectors (DbAccessor の Connectors に渡すコネクター。定義はプロジェクトのサーバー専用ファイルから読む)
 │   │                                    # 接続文字列が誤っているデータソースは CreateConnectors が飛ばし (開いても落ちない)、使っていればデザインチェックに「接続文字列に誤りがあります」を 1 件。
 │   │                                    # メタ情報のファイルが無い (表が 1 つも読めない) データソースを使っていれば「メタ情報を更新してください」を 1 件。プロジェクトを開いていなければ CreateConnectors は空
 │   └── SpecDocs/Salesforce.md           # AI が Salesforce のモジュールを設計するための仕様 (デザイン側のことだけを書く)
@@ -40,14 +42,16 @@ Source/
     ├── LowCodeApp.Designer/         # コネクターを組み込んだデザイナ (WPF・net8)。結線の見本 (App.xaml.cs / DbAccessorFactory.cs)
     ├── LowCodeApp.Server/ LowCodeApp.Client/ LowCodeApp.Client.Shared/   # Web アプリ (net10)。NetSuite / FileMaker の Example (Starter の Cookie ホストを書き出したもの) と同じ
     │                                # テンプレートとの違い: DataService.cs の DbAccessor の Connectors に SalesforceConnector を渡す結線 (定義は SalesforceMetadataFile.FromDeployedDesign)・.Server の ProjectReference・
-    │                                # appsettings (Main = SQLite / Salesforce)・ExceptionHandlerUtils の SalesforceException の文言 (本番だけ。種類ごとの日本語)
+    │                                # appsettings (Main = SQLite / Salesforce)・ExceptionHandlerUtils の SalesforceException の文言 (本番だけ。種類ごとの日本語)・
+    │                                # ファイルのダウンロードの口 (Controllers/SalesforceFilesController.cs)・SalesforceFieldsInitializer.Initialize() (Server の Program.cs と Client.Shared の AppInfoService.cs)・Client.Shared の ProjectReference
     │                                # Salesforce の接続文字列は appsettings に書かない (環境変数 ConnectionStrings__Salesforce)
-    ├── Design/                      # デザインのプロジェクト。Account / Contact / Opportunity (楽観ロック・商談品目と納品の一覧) / OpportunityLineItem / Delivery (Delivery__c) (Salesforce)・
-    │                                # SalesByAccount (集計 = ModuleAggregator のクロス集計)・AppUser (SQLite)・Enums (選択リストを写したもの)・ServerFiles/salesforce.Salesforce.metadata.json (モックの定義)
+    ├── Design/                      # デザインのプロジェクト。Account (ファイルのフィールド) / Contact / Opportunity (楽観ロック・商談品目と納品の一覧) / OpportunityLineItem / Delivery (Delivery__c) (Salesforce)・
+    │                                # SalesByAccount (集計 = ModuleAggregator のクロス集計)・AccountCountFlow (フローの実行 = ExecuteSqlField のストアドプロシージャ)・AppUser (SQLite)・Enums (選択リストを写したもの)・ServerFiles/salesforce.Salesforce.metadata.json (モックの定義)
     └── Data/main.sql                # ログインするユーザーの表と admin / admin
 ```
 
-パッケージは 2 つ: サーバーは `.Server`、デザイナは `.Designer` (`.Server` に依存)。クライアント (Blazor) に入れるものは無い。
+パッケージは 3 つ: サーバーは `.Server`、デザイナは `.Designer` (`.Server` とクライアント用に依存)、クライアント (Blazor) とサーバーに入れる `Codeer.LowCode.Blazor.Connectors.Salesforce` (ファイルのフィールド。使わないアプリには要らない)。
+クライアント用は `.Server` を参照しない (逆も)。`.Server` はフィールドを型名の文字 (`SalesforceFiles.FilesFieldDesignTypeFullName`) で見分ける。
 
 ## ビルド・テスト
 
@@ -154,6 +158,59 @@ GROUP BY の無い集計で行が 0 件のとき、0 行の応答と「件数 0 
 - 書き込みは送り直さない。5xx・応答が無い・想定外の 2xx は `WriteResultUnknown`。ただし `UNABLE_TO_LOCK_ROW` は実行されていないので ServiceUnavailable
 - トランザクションに入らない (1 件ずつ確定)。保存が失敗したら本体が書いた行を `UnrevertedRecords` に載せる
 
+### フロー・呼び出し可能 Apex の実行 (2026-12-07)
+
+- **ExecuteSqlField のストアドプロシージャ (`CommandType = StoredProcedure`・文 = 処理の名前) を、自動起動フローか呼び出し可能 Apex の実行にする。** 公開の API は足さない (呼ぶ側が無い)。
+  本体の `ExecuteSqlFieldDataIO` が `ConnectorProcedureCall` を組む → `SalesforceConnector.CallProcedureAsync` (`IDataSourceProcedureConnector`) → `SalesforceConnection.InvokeActionAsync` → `POST actions/custom/flow/{API 名}` / `actions/custom/apex/{クラス名}`
+- 名前は `flow/<フローの API 名>` か `apex/<クラス名>` だけ (前置きは小文字)。名前は英数字と `_` (名前空間の `ns__Name` も)。ほかの形は送らずに `SalesforceException` (InvalidRequest。トークンも取りに行かない)。Apex REST (`/services/apexrest`) は対象外
+- 要求: 本文 `{"inputs":[{ 引数名: 値, ... }]}` (引数なしでも `{"inputs":[{}]}`)。値は書き込みと同じ書き方 (空 = null・長さ 0 の文字も null・日付 `yyyy-MM-dd`・日時は UTC の `yyyy-MM-ddTHH:mm:ss.fffZ`・時刻 `HH:mm:ss.fffZ`・数は数で末尾の 0 を落とす・bool)。列の型が無いので値の .NET の型で書く (`WriteArgument`)
+- 応答: 配列の先頭の要素の `isSuccess` / `outputValues` / `errors`。HTTP 200 かつ `isSuccess` true のときだけ成功。`isSuccess` false の結果 (400 でも 200 でも) と、`isSuccess` true でも 400 は InvalidRequest (メッセージに `errors[].message` をつないだもの・ErrorCode は `errors[0].statusCode`)。
+  結果の配列でない 400 (エラーの封筒) もエラーコードによらず InvalidRequest (文言とエラーコードはほかの要求と同じ読み方。400 の `NOT_FOUND`・`UNABLE_TO_LOCK_ROW` も)、404 は NotFound、200 で結果を読めない・201 などほかの 2xx は結果不明 (`WriteResultUnknown`)
+- 結果: `OutputValues` は `OutputNames` の順に `outputValues[名前]` (無ければ null)。値は JSON の型のまま (文字・整数は long・ほかの数は decimal・bool・null。オブジェクトと配列は JSON の文字)。`ReturnValue` は `outputValues` の `output` (呼び出し可能 Apex の戻り値の名前。無ければ null)。
+  日時の出力は文字のまま返す (列の型が無いので日時とは分からない)。DateTimeField に結ぶと本体がサーバーのタイムゾーンの時刻として読むのでずれる = TextField で受ける (README・SpecDocs に記載。DateTimeField で受けるのは TODO)
+- 送り直さない (書き込みと同じ送信経路。送ったあと応答が無い・5xx・想定外の 2xx は `WriteResultUnknown`。401 はトークンを取り直して 1 回だけ送り直す)。
+  行の保存と一緒に動かす設定で、行を書いた後に処理が失敗したら、書いた行は本体が `UnrevertedRecords` に載せる。フロー・Apex が Salesforce に書いたものは本体は知らない
+- テスト: `SalesforceActionTest` (`CallProcedureAsync` を偽の HTTP で。要求・応答・エラー) / `MockActionTest` (モックを相手に本体の `ModuleDataIO` の保存から)
+
+### ファイル (Salesforce Files) (2026-12-07)
+
+レコードに付いたファイルを、疑似の列 `Files` と専用のフィールド (`SalesforceFilesField`) で扱う。一覧・追加・ダウンロード・関連付けを外す、の 4 つだけ。
+
+- **疑似の列 `Files`** (文字・空可・`RawDbTypeName` = `salesforce_files`)。メタ情報の更新で `ContentDocumentLink` を describe し、`LinkedEntityId.referenceTo` に入るオブジェクトだけメタ情報のファイルに `"Files": true` を書く。
+  describe できない (404 = 無い・403 = 権限が無い) ならどれにも付けない (例外にしない)。それ以外の 200 でない結果 (5xx など) は例外にしてメタ情報を保存しない (一時的な障害で `Files` の無いメタ情報に書き換えない)。
+  同じ名前の実の項目があるオブジェクトには足さない。実行時に describe しない。
+  `Objects` に `ContentDocumentLink` が無ければ、この describe を別の composite/batch で 1 回足す (あればその結果を使う)
+- **読む**: `Files` が読む列にあるときだけ。主表の列から `Files` を外して (Id を足して) 行を読み、行の Id をまとめて 1 種類の照会で関連付けを読む
+  (`SELECT Id, LinkedEntityId, ContentDocument.Title, ContentDocument.FileExtension, ContentDocument.ContentSize, ContentDocument.LatestPublishedVersionId FROM ContentDocumentLink WHERE LinkedEntityId IN (...)`。URL に収まるよう Id を組に分ける)。
+  値は行ごとの JSON の文字 `[{"LinkId","VersionId","Name","Size"}]` (無ければ `[]`)。`Name` は Title に拡張子 (`.FileExtension`) が付いていなければ足す (大文字小文字を区別せずに見る)。順は Name → LinkId (序数)。
+  読む関連付けは `MaxRows` まで (超えたらエラー)。親 (ContentDocument) を読めない関連付けは名前なし・Size 0 で出す
+- **条件・並び・集計・結合に使うと `SalesforceException` (NotSupported)** (`SoqlBuilder.CheckNotFiles`)。結合先の表の `Files` を読む列にするのも同じ。
+  件数 (`Count`) は列を見ない既存の動作のまま (列が `Files` でも断らない)
+- **書く値**: `{"Add":[{"Name","Base64"}],"Remove":["<LinkId>"]}`。Add も Remove も無い・JSON のオブジェクトでない値 (読んだ値の配列・null) は「送らない」。
+  形の誤り (JSON として読めない文字・Add / Remove が配列でない・Name が無い・Base64 を読めない・0 バイト・Remove が Id の形でない) は、何も送る前に InvalidRequest
+- **書き込みの順**: ほかの列の作成 / 更新 (楽観ロックを含む) が成功した後に、Remove → Add。ほかの列が無い更新は PATCH を送らず、先の照会で行を確かめる (送る列の無い更新と同じ)。作成は Add だけ (Remove があれば InvalidRequest)。
+  Add = `POST sobjects/ContentVersion` `{Title, PathOnClient, VersionData (Base64), FirstPublishLocationId}` (Title は名前の最後の `.` より前・`.` が無い / 先頭だけなら名前の全部。PathOnClient は名前)。
+  Remove = その行の関連付けを照会で読み (`SELECT Id FROM ContentDocumentLink WHERE LinkedEntityId = '<Id>'`)、その中にあるものだけ `DELETE sobjects/ContentDocumentLink/{LinkId}` (404 は成功)。
+  照会に無い LinkId は「もう外れている」として飛ばし、残りの Remove と Add を続ける (ほかの行の関連付けと、もう無い関連付けは照会で区別できない。どちらも DELETE しないので、ほかの行の関連付けは消えない。
+  エラーにすると、途中で失敗した保存のやり直し・ほかの人が先に外した場合に保存が通らなくなる)。Id の形でないものは送る前に InvalidRequest。
+  消すのは関連付けだけ (ファイルそのもの = ContentDocument は消さない。ほかのレコードとの関連付けも残る)
+- **途中の失敗は例外** (メッセージに「行は保存されたがファイルは全部は保存されていない」)。行は書けていて、外した / 足した分も戻らない。送り直さない。
+  **種類は元の種類によらず `WriteResultUnknown`** (ステータス・エラーコードは元のまま。元の種類は文言と InnerException)。ホストは種類ごとの固定の文言を出すので、
+  ServiceUnavailable などのままだと「時間をおいてやり直してください」になり、新規のレコードが二重にできる。行を書く前の断り (値の形の誤り) は InvalidRequest のまま。
+  コネクターの呼び出しが例外で終わるので、その行は本体の `UnrevertedRecords` に載らない (本体の約束どおり例外で伝える)
+- **行の削除ではファイルに何もしない** (関連付けがどうなるかは Salesforce に任せる)
+- **ダウンロード**: `SalesforceFiles.GetFileAsync(db, io, designData, module, id, field, versionId)` → `SalesforceFile?` (FileMaker の `GetContainerAsync` と同じ手順: モジュールとフィールドを設計から引く → 本体の `ModuleDataIO` で権限つきで 1 行読む →
+  読めた値 (その利用者に見えるファイルの一覧) に `versionId` があるときだけ `GET sobjects/ContentVersion/{Id}/VersionData`)。満たせなければ null (理由を分けない)。Controller はホストに置く (Example の `SalesforceFilesController`)
+- **フィールド** (クライアント用パッケージ): `SalesforceFilesFieldDesign` (`DbColumn`・`MaxFileSizeMB` 既定 10・検索の部品なし・コピーで写さない = `IConfirmCopyFieldDesign.NeedCopy` false)。0 バイトのファイルは足せない。
+  送る値の JSON は Base64 の `+` を `\u002B` にしない (`UnsafeRelaxedJsonEscaping`。値の文字を膨らませない。ホストが要求の本文にするときのエスケープは別)。
+  足したファイルは全部が Base64 で 1 つの保存の要求に入る (合計のチェックはしない。ASP.NET Core の本文の既定の上限 約 28.6 MB → 合計 約 20 MB が目安。同じモジュールに ExecuteSqlField か JsonField があると、値が要求に 2 回入るので約 10 MB。README に記載)。
+  保存の後に本体が読み直さず、送ったデータのまま初期化する経路 (利用者がモジュールを読めない設定 = `Module.SubmitAfterAsync` の `!CanUserReadThisModule()`) では、値が変更の形のまま来る。
+  `InitializeDataAsync` は変更の形の値を受けたら、今の行に `AcceptChanges` と同じ処理 (`ApplySent`: 外したものを消す・足したものを名前と大きさだけの保存済みの行にする・ほかの行は残す) を当てる (変更なし)。
+  今の行が無い (新しいインスタンスを変更の形の値で初期化した) ときは足した分だけになる (付いたままの行は復元できない)。
+  新しいレコード (`Module.IsNewData`) に読んだ一覧 (配列) の値を `SetData` しても空として扱う (スクリプトの InsertRows / AddRow で既存の行を写したとき、付いていないファイルを保存済みとして出さない)。
+  ダウンロードの URL は `api/salesforce/files/download?module&id&field&versionId` (`SalesforceFilesFieldDesign.DownloadUrl`)。保存の後 (読み直すまで) は、足したファイルは名前と大きさだけ (LinkId / VersionId が無いのでダウンロード・外すは読み直してから)
+- テスト: `SalesforceFilesTest` (偽の HTTP で読み書き・値の形) / `FilesFieldTest` (フィールド) / `MockFilesTest` (モックを相手に本体の `ModuleDataIO` から。既定と Reversed) / `MockMetadataUpdateTest` (`Files` の印)
+
 ### 接続 (SalesforceConnection)
 
 - トークンはクライアント資格情報フロー (`POST /services/oauth2/token`)。失敗はステータスによらず Authentication (通信の失敗だけ ServiceUnavailable)。秘密・トークンは例外に入れない
@@ -171,7 +228,9 @@ GROUP BY の無い集計で行が 0 件のとき、0 行の応答と「件数 0 
 
 ### モック (Salesforce.Mock)
 
-コネクターが使う REST API (トークン・版の一覧・sobjects・composite/batch の describe・query と続き・sObject の作成 / 更新 / 削除) を、メモリ上のデータと自前の SOQL の評価器で動かす。
+コネクターが使う REST API (トークン・版の一覧・sobjects・composite/batch の describe・query と続き・sObject の作成 / 更新 / 削除・アクションの実行・ファイルの版の作成と中身) を、メモリ上のデータと自前の SOQL の評価器で動かす。
+ファイルは `ContentDocument` / `ContentVersion` / `ContentDocumentLink` をデータのファイルのオブジェクトとして持ち、`ContentDocumentLink` の照会は LinkedEntityId / ContentDocumentId の = / IN が無ければ 400 `MALFORMED_QUERY` (実物の制約)。
+アクションは決まった名前の動作だけ (`flow/Echo`・`flow/Stamp`・`flow/CountAccounts`・`flow/Fail`・`apex/Greeting`)。
 コネクターが出さない約束の形は 400 `MALFORMED_QUERY` で拒否する (通ってしまうと実物で落ちる形に気付けない)。答える口・受け付ける形・実物と違う点・モックが決めたエラーは `Docs/SalesforceMock.md`。
 
 資料から実物の挙動が決まらないものは切り替え (`SalesforceMockOptions`) にしてある。既定は資料からいちばんありそうな側、`Reversed` は全部逆 (1 回の応答の行数は 5):
@@ -219,7 +278,7 @@ GROUP BY の無い集計で行が 0 件のとき、0 行の応答と「件数 0 
 ## 未検証 (実物で確かめる項目)
 
 **実物の Salesforce 組織では 1 つも確かめていない。** テストの相手は HTTP の偽物とモックだけ。
-下の T1〜T7 は `Docs/05-Salesforce-Research-Answers.md` の検証の表の番号。Developer Edition (または Sandbox) に連携用のユーザーと外部クライアントアプリケーションを作り、1 つの条件を 1 要求で送って結果を記録する。
+下の T1〜T7 は `Docs/05-Salesforce-Research-Answers.md` の検証の表の番号 (T8・T9 は後から足したもの)。Developer Edition (または Sandbox) に連携用のユーザーと外部クライアントアプリケーションを作り、1 つの条件を 1 要求で送って結果を記録する。
 結果は `Docs/SalesforceMock.md` (実物と同じとは限らない点・切り替えの既定) とコネクターに反映する。
 
 ### T1 否定と空の値
@@ -276,6 +335,24 @@ GROUP BY の無い集計で行が 0 件のとき、0 行の応答と「件数 0 
   応答を読み捨てた作成の後、外部 ID で読んで作られた数を確かめる
 - 違ったら: `PreconditionUsesSystemModstamp` の既定・エラーの分類 (`SalesforceConnection` のエラーコードでの分岐)・モックが決めたエラー (`Docs/SalesforceMock.md`) を直す
 
+### T8 フロー・呼び出し可能 Apex の実行
+
+- 頼っていること: クライアント資格情報フローの連携用のユーザーで、自動起動フロー (`POST actions/custom/flow/{API 名}`) と呼び出し可能 Apex (`actions/custom/apex/{クラス名}`) を実行できること。
+  応答が `[{"isSuccess", "outputValues", "errors":[{"statusCode","message"}]}]` の配列で、成功は 200・失敗は 400 + `isSuccess` false であること。無い名前が 404 であること。Apex の戻り値が `outputValues.output` に入ること。出力の日時の形は確かめていない (文字で返る前提。`Z` つきか `+0000` か・日付だけの値の形)
+- 確かめ方: 入力と出力の変数を公開した自動起動フロー (正常に終わるものと、決定の要素で失敗するもの) と、`@InvocableMethod` の Apex クラスを用意する。連携用のユーザーに「フローを実行」の権限が無い場合・Apex クラスへのアクセスが無い場合・無い名前・入力の型の誤り (数の変数に文字) を別々に送り、ステータスと本文を記録する
+- 違ったら: `SalesforceConnection.InvokeActionAsync` の応答の読み解き・エラーの分類と、モックのアクション (`MockSalesforce.Actions.cs`) を合わせる
+
+### T9 ファイル (Salesforce Files)
+
+- 頼っていること: 連携用のユーザーで `ContentDocumentLink` を describe でき、`LinkedEntityId.referenceTo` にファイルを付けられるオブジェクトが並ぶこと。
+  `ContentDocumentLink` の照会が `LinkedEntityId IN (Id, ...)` と `LinkedEntityId = 'Id'` の条件で通り、親のドット記法 (`ContentDocument.Title` など) を読めること。
+  クライアント資格情報フローのユーザーで `POST sobjects/ContentVersion` (JSON の Base64・`FirstPublishLocationId`) が 201 + `id` を返し、レコードとの関連付けができること。`GET sobjects/ContentVersion/{Id}/VersionData` で中身のバイト列を読めること。
+  `DELETE sobjects/ContentDocumentLink/{Id}` が 204 で、関連付けだけが消えること
+- 確かめ方: 取引先 1 件に画面から 1 つ・API から 1 つファイルを付け、describe (`referenceTo` の中身と数)・2 つの照会 (IN の Id を 1 個 / 複数 / 200 個超)・条件なしの照会が断られる文言・版の作成の応答・VersionData の応答 (Content-Type)・関連付けの削除の応答を記録する。
+  拡張子つきの Title (`a.txt` の Title が `a` か `a.txt` か)・拡張子の無いファイル・日本語の名前・ほかのユーザーが付けたファイル (連携用のユーザーに見えるか)・ファイルを足した後の親の `SystemModstamp` / `LastModifiedDate` が動くかも見る
+- 違ったら: `SalesforceConnection` の describe の読み方 (付けられるオブジェクトの決め方)・`SalesforceFiles` の照会と名前の作り方・モックの制約 (`SoqlEngine.CheckLinkFilter`) と `MockSalesforce.Files.cs` を合わせる。
+  親の最終更新日時が動くなら、楽観ロックつきのモジュールでファイルを足した直後の保存が弾かれるので README に書く
+
 ## 実物と違いうる点
 
 - 上の切り替えの既定 (資料から推定した側)。コネクターはどちらの側でも同じ結果になるよう作ってあるが、どちらの側にも無い第 3 の挙動 (エラーで断る・別の形の応答) だった場合はモックでは見つからない
@@ -285,3 +362,6 @@ GROUP BY の無い集計で行が 0 件のとき、0 行の応答と「件数 0 
 - 楽観ロック: 秒での比較・`If-Unmodified-Since` と比べる列
 - モックに無いもの: トランザクション・共有ルール・項目レベルセキュリティ・入力規則・トリガー・ワークフロー・ごみ箱と復元・要求数の上限・複数通貨。数式は 3 種類だけ
 - 版の一覧・トークンの応答の付随する値、`nextRecordsUrl` の locator の形はモック独自
+- アクション (フロー・Apex) の応答の形・エラーの `statusCode`・無い名前の 404 は資料の例から決めたもの。モックのアクションは決まった 5 つの名前だけで、フローの中身 (権限・入力の型の確かめ) は無い
+- ファイル: `ContentDocumentLink` の describe の `referenceTo`・照会の制約の正確な形 (モックは「最外か AND の中に LinkedEntityId / ContentDocumentId の = / IN がある」だけを見る)・IN に書ける Id の数・版の作成のエラーコードは資料から決めたもの。
+  モックにはファイルの共有 (見える範囲)・大きさの上限・版の履歴が無い。JSON の Base64 で送れる大きさの上限 (大きいファイルは multipart が要る) は確かめていない

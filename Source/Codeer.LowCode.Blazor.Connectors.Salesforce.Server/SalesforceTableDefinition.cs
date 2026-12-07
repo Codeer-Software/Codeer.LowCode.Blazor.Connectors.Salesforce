@@ -118,6 +118,16 @@ namespace Codeer.LowCode.Blazor.Connectors.Salesforce.Server
         public bool Deletable { get; set; }
         public List<SalesforceColumnDefinition> Fields { get; set; } = new();
 
+        /// <summary>
+        /// ファイル (Salesforce Files) を付けられるオブジェクトか (メタ情報の更新のとき、ContentDocumentLink の LinkedEntityId の参照先に入っていた)。
+        /// true なら表の定義に疑似の列 Files が足される (<see cref="HasFilesColumn"/>)。
+        /// </summary>
+        public bool Files { get; set; }
+
+        /// <summary>疑似の列 Files を持つか。同じ名前の実の項目があるオブジェクトには足さない (実の項目が勝つ)。</summary>
+        [JsonIgnore]
+        public bool HasFilesColumn => Files && !Fields.Any(e => string.Equals(e.Name, SalesforceFiles.ColumnName, StringComparison.OrdinalIgnoreCase));
+
         Dictionary<string, SalesforceColumnDefinition>? _byName;
 
         public SalesforceColumnDefinition? FindColumn(string name)
@@ -159,6 +169,17 @@ namespace Codeer.LowCode.Blazor.Connectors.Salesforce.Server
                     IsNullable = column.Kind != SalesforceColumnKind.Boolean,
                     //Salesforce の日時は UTC の時点
                     IsUtcInstant = column.Kind == SalesforceColumnKind.DateTime,
+                });
+            }
+            //ファイルの疑似の列 (実の項目ではない。値はファイルの一覧の JSON の文字。読む列と書く値にだけ使える)
+            if (HasFilesColumn)
+            {
+                table.Columns.Add(new DbColumnDefinition
+                {
+                    Name = SalesforceFiles.ColumnName,
+                    NetTypeFullName = typeof(string).FullName!,
+                    RawDbTypeName = SalesforceFiles.RawTypeName,
+                    IsNullable = true,
                 });
             }
             return table;

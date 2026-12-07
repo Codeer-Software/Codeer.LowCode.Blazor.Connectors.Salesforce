@@ -13,6 +13,9 @@ namespace Codeer.LowCode.Blazor.Connectors.Salesforce.Designer
     {
         const string Prefix = "Codeer.LowCode.Blazor.Connectors.Salesforce.Designer.SpecDocs.";
 
+        //ファイルの疑似の列の型の名前 (.Server の SalesforceFiles.RawTypeName と同じ値。.Server は internal を製品のアセンブリに見せない)
+        const string FilesRawTypeName = "salesforce_files";
+
         static DesignerEnvironment? _environment;
 
         static bool IsJapanese => CultureInfo.CurrentUICulture.TwoLetterISOLanguageName == "ja";
@@ -20,12 +23,14 @@ namespace Codeer.LowCode.Blazor.Connectors.Salesforce.Designer
         /// <summary>
         /// Salesforce のモジュールを設計するための AI 用の仕様ドキュメントを登録する (ai-refresh が _specs/Salesforce.md に書き出す)。
         /// デザイナのアプリの OnStartup で、base.OnStartup(e) より前に呼ぶ。
+        /// クライアント用パッケージのフィールド (Salesforce のファイル) もここで使えるようにする。
         /// これを呼ぶと、<see cref="CreateConnectors"/> のコネクターは Salesforce のオブジェクトと項目の定義を、プロジェクトのサーバー専用ファイルに保存したメタ情報から読む
         /// (Salesforce に取りに行くのは Tools のメニューで更新したときだけ。headless の CLI でも同じ)。
         /// </summary>
         public static void Initialize(DesignerEnvironment designerEnvironment)
         {
             _environment = designerEnvironment;
+            SalesforceFieldsInitializer.Initialize();
             var assembly = typeof(SalesforceDesignerInitializer).Assembly;
             foreach (var name in assembly.GetManifestResourceNames()
                          .Where(e => e.StartsWith(Prefix, StringComparison.Ordinal) && e.EndsWith(".md", StringComparison.OrdinalIgnoreCase))
@@ -36,7 +41,7 @@ namespace Codeer.LowCode.Blazor.Connectors.Salesforce.Designer
         }
 
         /// <summary>
-        /// メニュー Tools &gt; Salesforce のメタ情報を更新 を足す。デザイナのアプリの OnStartup で、base.OnStartup(e) の後に呼ぶ。
+        /// メニュー Tools &gt; Salesforce のメタ情報を更新 を足し、ファイルの列 (Files) をファイルのフィールドに対応させる。デザイナのアプリの OnStartup で、base.OnStartup(e) の後に呼ぶ。
         /// </summary>
         public static void Setup(DesignerEnvironment designerEnvironment)
         {
@@ -44,6 +49,9 @@ namespace Codeer.LowCode.Blazor.Connectors.Salesforce.Designer
             designerEnvironment.AddMainMenu(() => UpdateMetadata(designerEnvironment), "Tools",
                 IsJapanese ? "Salesforce のメタ情報を更新" : "Update Salesforce Metadata");
             designerEnvironment.AddCustomDesignCheckHandler(() => CheckMetadata(designerEnvironment));
+            //ファイルの疑似の列 (型の名前が salesforce_files) から作るフィールドは Salesforce のファイルのフィールド (既定は文字の列なので TextField になる)
+            designerEnvironment.AddDbColumnTransformHandler((_, table, columnName)
+                => table.Columns.FirstOrDefault(e => e.Name == columnName)?.RawDbTypeName == FilesRawTypeName ? new SalesforceFilesFieldDesign() : null);
         }
 
         //メタ情報が無い (表が 1 つも読めない) Salesforce のデータソースを使うモジュールがあれば、直し方を伝える

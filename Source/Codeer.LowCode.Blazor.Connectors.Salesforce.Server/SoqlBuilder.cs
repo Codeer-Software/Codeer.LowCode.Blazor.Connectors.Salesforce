@@ -61,6 +61,7 @@ namespace Codeer.LowCode.Blazor.Connectors.Salesforce.Server
 
             SoqlColumn Column(Place place, string name)
             {
+                CheckNotFiles(place.Definition, name);
                 var definition = place.Definition.FindColumn(name) ?? throw new SalesforceException($"Salesforce object '{place.Definition.Name}' has no field '{name}' in the metadata (or its type is not supported).");
                 var path = place.Prefix.Length == 0 ? name : place.Prefix + "." + name;
                 if (!_columns.TryGetValue((place.Unit, path), out var found))
@@ -84,6 +85,7 @@ namespace Codeer.LowCode.Blazor.Connectors.Salesforce.Server
                         : throw new SalesforceException($"The query refers to a join ({join.FromColumn.JoinId}) that is not in its joins (table '{scope.Table}').");
                     var from = scope.Column(fromPlace, join.FromColumn.Name);
                     var definition = getDefinition(join.TableName);
+                    CheckNotFiles(definition, join.ToColumnName);
                     var destination = definition.FindColumn(join.ToColumnName) ?? throw new SalesforceException($"Salesforce object '{definition.Name}' has no field '{join.ToColumnName}' in the metadata (or its type is not supported).");
 
                     //親への関係で書ける結合: 結合元が参照の列で、参照先がちょうどこの表 1 つ・結合先の列が Id・関係名がある・値のままの比較・5 段まで・1 つの照会に 55 個まで
@@ -111,6 +113,13 @@ namespace Codeer.LowCode.Blazor.Connectors.Salesforce.Server
                 }
                 return scope;
             }
+        }
+
+        //ファイルの疑似の列 (Files) は Salesforce の項目ではない。照会に入れられない (主表の読む列だけは、照会の前に SalesforceConnector が外して別に読む)
+        static void CheckNotFiles(SalesforceTableDefinition definition, string name)
+        {
+            if (definition.HasFilesColumn && name == SalesforceFiles.ColumnName)
+                throw NotSupported($"Using the files ('{SalesforceFiles.ColumnName}') of Salesforce object '{definition.Name}' in a condition, a sort, an aggregate, a join or a column of a joined table");
         }
 
         static SalesforceException NotSupported(string what)

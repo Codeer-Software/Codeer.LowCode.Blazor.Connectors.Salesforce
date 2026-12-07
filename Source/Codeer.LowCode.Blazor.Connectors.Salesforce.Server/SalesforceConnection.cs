@@ -198,12 +198,14 @@ namespace Codeer.LowCode.Blazor.Connectors.Salesforce.Server
             }
 
             var tables = new List<SalesforceTableDefinition>();
+            (int Status, JsonElement Result)? link = null;
             foreach (var chunk in names.Chunk(DescribeBatchSize))
             {
                 var results = await DescribeAsync(chunk);
                 for (var i = 0; i < chunk.Length; i++)
                 {
                     var (status, result) = results[i];
+                    if (chunk[i] == SalesforceFiles.LinkObject) link = results[i];
                     var table = status == 200 ? SalesforceTableDefinition.ParseDescribe(result) : null;
                     //大文字小文字の違う名前で返ってきた定義は使わない (表はモジュールの DbTable の文字で引く)
                     if (table != null && table.Name == chunk[i])
@@ -214,6 +216,24 @@ namespace Codeer.LowCode.Blazor.Connectors.Salesforce.Server
                     if (!named) continue;
                     var detail = status == 200 ? "the description cannot be used (it has no Id field, or its name differs)" : ErrorText(result, status).Message;
                     throw new SalesforceException($"Salesforce data source '{Settings.Name}': the object '{chunk[i]}' named in Objects could not be described: {detail}", SalesforceErrorKind.NotFound);
+                }
+            }
+
+            //ファイル (Salesforce Files) を付けられるオブジェクト = ContentDocumentLink の LinkedEntityId の参照先。
+            //describe できない (無い = 404・権限が無い = 403)・その項目が無いなら、どのオブジェクトにも付けない (失敗にしない)。
+            //ほかの結果 (5xx など) は失敗にする (一時的な障害で、ファイルの列の無いメタ情報を保存しない)
+            if (tables.Count != 0)
+            {
+                link ??= (await DescribeAsync(new[] { SalesforceFiles.LinkObject }))[0];
+                if (link.Value.Status is not (200 or 403 or 404))
+                    throw new SalesforceException($"Salesforce data source '{Settings.Name}': the object '{SalesforceFiles.LinkObject}' (the objects that can have files) could not be described: {ErrorText(link.Value.Result, link.Value.Status).Message}",
+                        500 <= link.Value.Status ? SalesforceErrorKind.ServiceUnavailable : SalesforceErrorKind.InvalidRequest);
+                var targets = link.Value.Status == 200
+                    ? SalesforceTableDefinition.ParseDescribe(link.Value.Result)?.FindColumn(SalesforceFiles.LinkedEntityColumn)?.ReferenceTo
+                    : null;
+                if (targets != null)
+                {
+                    foreach (var table in tables) table.Files = targets.Contains(table.Name, StringComparer.Ordinal);
                 }
             }
             return tables;
@@ -456,6 +476,101 @@ namespace Codeer.LowCode.Blazor.Connectors.Salesforce.Server
             }
         }
 
+        // ---------------------------------------------------------------- ファイル (Salesforce Files)
+
+        /// <summary>
+        /// ファイルの版の中身を読む (GET sobjects/ContentVersion/{Id}/VersionData。応答はバイト列そのまま)。無ければ (404) null。読み出しなので一時的な失敗はやり直す。
+        /// </summary>
+        /// <param name="versionId">ContentVersion の Id (英数字だけ。呼ぶ側が確かめる)。</param>
+        internal async Task<byte[]?> ReadVersionDataAsync(string versionId)
+        {
+            try
+            {
+                using var response = await SendAsync(session =>
+                {
+                    var request = new HttpRequestMessage(HttpMethod.Get, new Uri(session.InstanceUrl, RecordPath(SalesforceFiles.VersionObject, versionId) + "/VersionData"));
+                    request.Headers.Accept.ParseAdd("*/*");
+                    return request;
+                }, true);
+                return await response.Content.ReadAsByteArrayAsync();
+            }
+            catch (SalesforceException e) when (e.StatusCode == HttpStatusCode.NotFound)
+            {
+                return null;
+            }
+        }
+
+        // ---------------------------------------------------------------- アクション (フロー・呼び出し可能 Apex)
+
+        /// <summary>
+        /// 呼び出し可能なアクションを 1 回実行する (POST actions/custom/{type}/{name}・本文は呼ぶ側が作った {"inputs":[{...}]})。結果の配列の先頭の要素の outputValues を返す (無ければ null)。
+        /// 送り直さない (書き込みと同じ。送ったあと応答を受け取れなかった・5xx・想定外の 2xx は結果不明)。
+        /// 成功は HTTP 200 で isSuccess が true のときだけ。isSuccess が false の結果 (200 でも 400 でも) は InvalidRequest (errors[].message・ErrorCode は errors[0].statusCode)。
+        /// 結果の配列でない 400 (エラーの封筒) も InvalidRequest (エラーコードによらない)、200 で結果を読めなければ結果不明、404 は NotFound。
+        /// </summary>
+        /// <param name="type">flow / apex (呼ぶ側が確かめる)。</param>
+        /// <param name="name">フローの API 名・Apex のクラス名 (英数字と _ だけ。呼ぶ側が確かめる)。</param>
+        internal async Task<JsonElement?> InvokeActionAsync(string type, string name, byte[] json)
+        {
+            var label = $"{type}/{name}";
+            using var response = await SendAsync(session =>
+            {
+                var request = new HttpRequestMessage(HttpMethod.Post, new Uri(session.InstanceUrl, $"{DataPath}/actions/custom/{type}/{Uri.EscapeDataString(name)}")) { Content = JsonContent(json) };
+                request.Headers.Accept.ParseAdd("application/json");
+                return request;
+            }, false, ActionSuccess, returnBadRequest: true);
+            var body = string.Empty;
+            try { body = await response.Content.ReadAsStringAsync(); } catch (Exception e) when (e is HttpRequestException || e is IOException || e is TaskCanceledException) { }
+
+            JsonDocument? document = null;
+            try { document = JsonDocument.Parse(body); } catch (JsonException) { }
+            using (document)
+            {
+                //結果の配列の先頭の要素 (isSuccess を持つもの)
+                var result = document != null && document.RootElement.ValueKind == JsonValueKind.Array && document.RootElement.GetArrayLength() != 0 &&
+                    document.RootElement[0] is { ValueKind: JsonValueKind.Object } first && first.TryGetProperty("isSuccess", out var flag) && flag.ValueKind is JsonValueKind.True or JsonValueKind.False
+                    ? first : (JsonElement?)null;
+                if (result == null)
+                {
+                    //400 のエラーの封筒は、エラーコードによらず InvalidRequest (文言とエラーコードはほかの要求と同じ読み方)
+                    if (response.StatusCode == HttpStatusCode.BadRequest)
+                    {
+                        var envelope = CreateException(response.StatusCode, body);
+                        throw new SalesforceException(envelope.Message, SalesforceErrorKind.InvalidRequest, response.StatusCode, envelope.ErrorCode);
+                    }
+                    throw new SalesforceException($"Salesforce accepted '{label}' but its result could not be read. Whether it was run is unknown. Check Salesforce before retrying.",
+                        SalesforceErrorKind.WriteResultUnknown, response.StatusCode, string.Empty);
+                }
+
+                if (response.StatusCode == HttpStatusCode.OK && result.Value.GetProperty("isSuccess").GetBoolean())
+                    return result.Value.TryGetProperty("outputValues", out var outputs) && outputs.ValueKind == JsonValueKind.Object ? outputs.Clone() : null;
+
+                var (message, code) = ActionErrorText(result.Value, (int)response.StatusCode);
+                throw new SalesforceException($"Salesforce '{label}' failed: {message}", SalesforceErrorKind.InvalidRequest, response.StatusCode, code);
+            }
+        }
+
+        //アクションの結果の errors [{"statusCode","message","fields"}] → (全要素の message をつないだ文言, 最初の要素の statusCode)。無ければ HTTP のステータスだけ
+        static (string Message, string ErrorCode) ActionErrorText(JsonElement result, int status)
+        {
+            var messages = new List<string>();
+            var code = string.Empty;
+            if (result.TryGetProperty("errors", out var errors) && errors.ValueKind == JsonValueKind.Array)
+            {
+                foreach (var item in errors.EnumerateArray())
+                {
+                    if (item.ValueKind != JsonValueKind.Object) continue;
+                    var itemCode = SalesforceTableDefinition.GetString(item, "statusCode") ?? string.Empty;
+                    if (code.Length == 0) code = itemCode;
+                    var message = SalesforceTableDefinition.GetString(item, "message") ?? string.Empty;
+                    if (message.Length == 0) message = itemCode;
+                    if (message.Length != 0) messages.Add(message);
+                }
+            }
+            var text = messages.Count == 0 ? $"HTTP {status} (isSuccess is false)" : Shorten(string.Join(" / ", messages));
+            return (string.IsNullOrEmpty(code) ? text : $"{text} (error {code})", code);
+        }
+
         // ---------------------------------------------------------------- 送信
 
         const int MaxAttempts = 4;
@@ -463,6 +578,8 @@ namespace Codeer.LowCode.Blazor.Connectors.Salesforce.Server
         //書き込みの成功とみなすステータス (作成は 201・更新と削除は 204)。ほかの 2xx は結果不明
         static readonly HttpStatusCode[] CreateSuccess = { HttpStatusCode.Created };
         static readonly HttpStatusCode[] UpdateDeleteSuccess = { HttpStatusCode.NoContent };
+        //アクションの実行は 200 (中の isSuccess で成否を見る)
+        static readonly HttpStatusCode[] ActionSuccess = { HttpStatusCode.OK };
 
         const string TooLongHint = "The condition has a value that is too long, or the request has too many fields.";
 
@@ -477,7 +594,8 @@ namespace Codeer.LowCode.Blazor.Connectors.Salesforce.Server
         /// リダイレクト (3xx) には従わずエラーにする。
         /// </summary>
         /// <param name="success">書き込みの成功とみなすステータス。読み出しは null (2xx)。</param>
-        async Task<HttpResponseMessage> SendAsync(Func<Session, HttpRequestMessage> createRequest, bool isRead, HttpStatusCode[]? success = null)
+        /// <param name="returnBadRequest">400 を例外にせず応答のまま返す (本文を呼ぶ側が読み解く。アクションの実行)。</param>
+        async Task<HttpResponseMessage> SendAsync(Func<Session, HttpRequestMessage> createRequest, bool isRead, HttpStatusCode[]? success = null, bool returnBadRequest = false)
         {
             //トークンの取得の失敗はここで例外になる (要求は送られていないので、書き込みでも結果不明にしない)
             var session = await GetSessionAsync(null);
@@ -532,6 +650,8 @@ namespace Codeer.LowCode.Blazor.Connectors.Salesforce.Server
                     throw new SalesforceException($"Salesforce returned an unexpected status (HTTP {status}) for the write. Whether it was processed is unknown. Check the record in Salesforce before retrying.",
                         SalesforceErrorKind.WriteResultUnknown, response.StatusCode, string.Empty);
                 }
+
+                if (returnBadRequest && response.StatusCode == HttpStatusCode.BadRequest) return response;
 
                 using (response)
                 {
@@ -602,7 +722,12 @@ namespace Codeer.LowCode.Blazor.Connectors.Salesforce.Server
         {
             var body = string.Empty;
             try { body = await response.Content.ReadAsStringAsync(); } catch { }
-            var status = (int)response.StatusCode;
+            return CreateException(response.StatusCode, body);
+        }
+
+        static SalesforceException CreateException(HttpStatusCode statusCode, string body)
+        {
+            var status = (int)statusCode;
             (string Message, string ErrorCode) error = ($"Salesforce: HTTP {status}", string.Empty);
             try
             {
@@ -612,9 +737,9 @@ namespace Codeer.LowCode.Blazor.Connectors.Salesforce.Server
             catch (JsonException) { }
 
             //長すぎる URL (URI とヘッダーの合計で 16,384 バイトまで)
-            if (response.StatusCode is HttpStatusCode.RequestUriTooLong or HttpStatusCode.RequestHeaderFieldsTooLarge)
-                return new SalesforceException($"Salesforce rejected the request because its URL is too long (HTTP {status}). " + TooLongHint, SalesforceErrorKind.InvalidRequest, response.StatusCode, error.ErrorCode);
-            var kind = response.StatusCode switch
+            if (statusCode is HttpStatusCode.RequestUriTooLong or HttpStatusCode.RequestHeaderFieldsTooLarge)
+                return new SalesforceException($"Salesforce rejected the request because its URL is too long (HTTP {status}). " + TooLongHint, SalesforceErrorKind.InvalidRequest, statusCode, error.ErrorCode);
+            var kind = statusCode switch
             {
                 _ when error.ErrorCode is "NOT_FOUND" or "ENTITY_IS_DELETED" => SalesforceErrorKind.NotFound,
                 _ when error.ErrorCode == UnableToLockRow => SalesforceErrorKind.ServiceUnavailable,
@@ -626,7 +751,7 @@ namespace Codeer.LowCode.Blazor.Connectors.Salesforce.Server
                 _ when 400 <= status => SalesforceErrorKind.InvalidRequest,
                 _ => SalesforceErrorKind.Unknown,
             };
-            return new SalesforceException(error.Message, kind, response.StatusCode, error.ErrorCode);
+            return new SalesforceException(error.Message, kind, statusCode, error.ErrorCode);
         }
     }
 }

@@ -123,6 +123,18 @@
     },
     {
       "Text": "",
+      "RelativeField": "Files",
+      "Name": "FilesLabel",
+      "TypeFullName": "Codeer.LowCode.Blazor.Repository.Design.LabelFieldDesign"
+    },
+    {
+      "DbColumn": "Files",
+      "DisplayName": "ファイル",
+      "Name": "Files",
+      "TypeFullName": "Codeer.LowCode.Blazor.Connectors.Salesforce.SalesforceFilesFieldDesign"
+    },
+    {
+      "Text": "",
       "RelativeField": "Contacts",
       "Name": "ContactsLabel",
       "TypeFullName": "Codeer.LowCode.Blazor.Repository.Design.LabelFieldDesign"
@@ -387,6 +399,26 @@
               {
                 "Layout": {
                   "FieldName": "Description",
+                  "Name": "",
+                  "TypeFullName": "Codeer.LowCode.Blazor.Repository.Design.FieldLayoutDesign"
+                }
+              }
+            ]
+          },
+          {
+            "Columns": [
+              {
+                "Layout": {
+                  "FieldName": "FilesLabel",
+                  "Name": "",
+                  "TypeFullName": "Codeer.LowCode.Blazor.Repository.Design.FieldLayoutDesign"
+                },
+                "Width": 130,
+                "VerticalAlignment": "Middle"
+              },
+              {
+                "Layout": {
+                  "FieldName": "Files",
                   "Name": "",
                   "TypeFullName": "Codeer.LowCode.Blazor.Repository.Design.FieldLayoutDesign"
                 }

@@ -20,6 +20,7 @@
 
   <ItemGroup>
     <ProjectReference Include="..\Codeer.LowCode.Blazor.Connectors.Salesforce.Server\Codeer.LowCode.Blazor.Connectors.Salesforce.Server.csproj" />
+    <ProjectReference Include="..\Codeer.LowCode.Blazor.Connectors.Salesforce\Codeer.LowCode.Blazor.Connectors.Salesforce.csproj" />
     <ProjectReference Include="..\Salesforce.Mock\Salesforce.Mock.csproj" />
   </ItemGroup>
 

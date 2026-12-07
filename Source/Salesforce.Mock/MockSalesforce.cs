@@ -106,7 +106,9 @@ namespace Salesforce.Mock
                 var baseTimeText = Text("baseTime") ?? "2026-01-05T00:00:00Z";
                 var baseTime = MockValues.ParseDateTime(baseTimeText) ?? throw new InvalidDataException($"mock data: baseTime '{baseTimeText}' を読めません (例 2026-01-05T00:00:00Z)。");
                 var store = MockStore.Load(root, Text("runAsUser"), baseTime);
-                return new MockSalesforce(store, Text("apiVersion") ?? "68.0", Text("clientId") ?? DefaultClientId, Text("clientSecret") ?? DefaultClientSecret);
+                var mock = new MockSalesforce(store, Text("apiVersion") ?? "68.0", Text("clientId") ?? DefaultClientId, Text("clientSecret") ?? DefaultClientSecret);
+                if (root.TryGetProperty("files", out var files)) mock.LoadFiles(files);
+                return mock;
             }
         }
 

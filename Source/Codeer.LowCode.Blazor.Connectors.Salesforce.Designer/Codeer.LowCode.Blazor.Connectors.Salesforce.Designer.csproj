@@ -22,12 +22,13 @@
 	</PropertyGroup>
 
 	<ItemGroup>
-		<PackageReference Include="Codeer.LowCode.Blazor" Version="1.3.76" />
-		<PackageReference Include="Codeer.LowCode.Blazor.Designer" Version="1.3.76" />
+		<PackageReference Include="Codeer.LowCode.Blazor" Version="1.3.79" />
+		<PackageReference Include="Codeer.LowCode.Blazor.Designer" Version="1.3.77" />
 	</ItemGroup>
 
 	<ItemGroup>
 		<ProjectReference Include="..\Codeer.LowCode.Blazor.Connectors.Salesforce.Server\Codeer.LowCode.Blazor.Connectors.Salesforce.Server.csproj" />
+		<ProjectReference Include="..\Codeer.LowCode.Blazor.Connectors.Salesforce\Codeer.LowCode.Blazor.Connectors.Salesforce.csproj" />
 	</ItemGroup>
 
 	<ItemGroup>

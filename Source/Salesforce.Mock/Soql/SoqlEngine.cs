@@ -64,6 +64,7 @@ namespace Salesforce.Mock.Soql
             var query = SoqlParser.Parse(soql);
             if (query.Offset > MaxOffset) throw new MockApiException(400, "NUMBER_OUTSIDE_VALID_RANGE", $"Maximum SOQL offset allowed is {MaxOffset.ToString(CultureInfo.InvariantCulture)}");
             var obj = ResolveObject(query.From);
+            CheckLinkFilter(obj, query.Where);
             var where = query.Where == null ? null : CompileWhere(obj, query.Where, new ConditionContext());
 
             if (query.IsCountQuery)
@@ -85,6 +86,26 @@ namespace Salesforce.Mock.Soql
             if (obj == null || !obj.Queryable)
                 throw new MockApiException(400, "INVALID_TYPE", $"sObject type '{name}' is not supported. If you are attempting to use a custom object, be sure to append the '__c' after the entity name.");
             return obj;
+        }
+
+        /// <summary>
+        /// ContentDocumentLink の照会は、ContentDocumentId か LinkedEntityId の = か IN (値) の条件が要る (実物の実装上の制限)。
+        /// 条件は WHERE のいちばん外か、AND でつないだ中にあること (OR・NOT の中は数えない)。
+        /// </summary>
+        static void CheckLinkFilter(MockObject obj, SoqlCondition? where)
+        {
+            if (!string.Equals(obj.Name, "ContentDocumentLink", StringComparison.OrdinalIgnoreCase)) return;
+            static bool IsKey(SoqlValueExpr expr)
+                => expr is SoqlFieldExpr field && (string.Equals(field.Path, "ContentDocumentId", StringComparison.OrdinalIgnoreCase) || string.Equals(field.Path, "LinkedEntityId", StringComparison.OrdinalIgnoreCase));
+            static bool Has(SoqlCondition? condition) => condition switch
+            {
+                SoqlComparison { Operator: "=" } c => IsKey(c.Left) && c.Right.Kind != SoqlLiteralKind.Null,
+                SoqlIn { Not: false } i => IsKey(i.Left),
+                SoqlAnd a => a.Items.Any(Has),
+                _ => false,
+            };
+            if (!Has(where))
+                throw MockApiException.Malformed("Implementation restriction: ContentDocumentLink requires a filter by a single Id on ContentDocumentId or LinkedEntityId using the equals operator or multiple Id's using the IN operator.");
         }
 
         void CheckRelationshipCount()
@@ -386,6 +407,7 @@ namespace Salesforce.Mock.Soql
 
             var sub = semi.Subquery;
             var inner = ResolveObject(sub.From);
+            CheckLinkFilter(inner, sub.Where);
             if (inner == outer) throw MockApiException.Malformed("The inner and outer selects should not be on the same object type");
             if (SemiJoinUnsupported.Contains(inner.Name) || inner.Name.EndsWith("Tag", StringComparison.Ordinal))
                 throw MockApiException.Malformed($"Entity '{inner.Name}' is not supported for semi join inner selects");

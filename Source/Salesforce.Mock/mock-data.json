@@ -193,6 +193,41 @@
     "ProcessInfo": {
       "label": "処理情報", "keyPrefix": "0Pi", "queryable": false, "layoutable": false, "createable": false, "updateable": false, "deletable": false,
       "fields": {"Name": {"type": "string", "label": "名前", "nameField": true}}
+    },
+    // ファイル (Salesforce Files)。ファイルそのもの (ContentDocument)・版 (ContentVersion)・レコードとの関連付け (ContentDocumentLink)。
+    // 版の作成 (POST sobjects/ContentVersion) と中身 (VersionData) はモックが専用に応える。初期のファイルは下の files
+    "ContentDocument": {
+      "label": "コンテンツドキュメント", "keyPrefix": "069", "layoutable": false, "createable": false,
+      "fields": {
+        "Title": {"type": "string", "label": "タイトル", "nameField": true, "nillable": false},
+        "FileExtension": {"type": "string", "label": "ファイル拡張子", "length": 40, "updateable": false},
+        "ContentSize": {"type": "int", "label": "サイズ", "updateable": false},
+        "LatestPublishedVersionId": {"type": "reference", "label": "最新の公開バージョン ID", "referenceTo": "ContentVersion", "relationshipName": "LatestPublishedVersion", "updateable": false}
+      }
+    },
+    "ContentVersion": {
+      "label": "コンテンツバージョン", "keyPrefix": "068", "layoutable": false, "deletable": false,
+      "fields": {
+        "Title": {"type": "string", "label": "タイトル", "nameField": true, "nillable": false},
+        "PathOnClient": {"type": "string", "label": "クライアントのパス", "length": 500, "updateable": false},
+        "ContentDocumentId": {"type": "reference", "label": "コンテンツドキュメント ID", "referenceTo": "ContentDocument", "relationshipName": "ContentDocument", "nillable": false, "updateable": false},
+        "FileExtension": {"type": "string", "label": "ファイル拡張子", "length": 40, "createable": false, "updateable": false},
+        "ContentSize": {"type": "int", "label": "サイズ", "createable": false, "updateable": false},
+        "IsLatest": {"type": "boolean", "label": "最新", "createable": false, "updateable": false}
+      }
+    },
+    // LinkedEntityId の referenceTo が「ファイルを付けられるオブジェクト」(コネクターはここを見て表に列 Files を足す)
+    "ContentDocumentLink": {
+      "label": "コンテンツドキュメントリンク", "keyPrefix": "06A", "layoutable": false, "updateable": false, "systemFields": false,
+      "fields": {
+        "LinkedEntityId": {"type": "reference", "label": "リンク済みエンティティ ID", "referenceTo": ["Account", "Contact", "Opportunity", "Delivery__c", "User"], "relationshipName": "LinkedEntity", "nillable": false},
+        "ContentDocumentId": {"type": "reference", "label": "コンテンツドキュメント ID", "referenceTo": "ContentDocument", "relationshipName": "ContentDocument", "nillable": false},
+        "ShareType": {"type": "picklist", "label": "共有種別", "length": 40, "picklistValues": [
+          {"value": "V", "label": "閲覧者"},
+          {"value": "C", "label": "コラボレーター"},
+          {"value": "I", "label": "レコードから推測"}
+        ]}
+      }
     }
   },
   "records": {
@@ -282,5 +317,10 @@
     "Organization": [
       {"Name": "サンプル株式会社 (モック)"}
     ]
-  }
+  },
+  // 初期のファイル (record は付けるレコードの $key。中身は text (UTF-8 の文字) か base64)
+  "files": [
+    {"record": "acme", "name": "提案書.txt", "text": "株式会社サンプル商事 御中\n基幹システム更改のご提案 (サンプル)"},
+    {"record": "acme", "name": "打ち合わせメモ.txt", "text": "次回の打ち合わせは月末 (サンプル)"}
+  ]
 }

@@ -17,17 +17,13 @@ Salesforce を OpenID Connect の IdP にして、CLB の利用者本人がロ�
 discovery は `https://<My Domain>/.well-known/openid-configuration`、ブラウザーを通る認可コードフロー。利用者の鍵は `(iss, sub)` (メール・ユーザー名は表示と照合用)。
 ホスト (Starter の外部ログイン) の結線で足りるか、クライアント資格情報フローのアプリと同じアプリで足りるかを先に決める。ログイン後のデータの読み書きは連携用のユーザーのまま。
 
-### ファイル (Salesforce Files) (問 37)
+### ファイル (Salesforce Files) の残り (問 37)
 
-レコードにファイルを付ける・一覧・ダウンロード・外す。`POST sobjects/ContentVersion` (`Title`・`PathOnClient`・`VersionData` (Base64)・`FirstPublishLocationId`) で作成と関連付け、
-一覧は `SELECT Id, ContentDocumentId, ContentDocument.Title, ContentDocument.LatestPublishedVersionId FROM ContentDocumentLink WHERE LinkedEntityId = '<Id>'`、
-ダウンロードは `GET sobjects/ContentVersion/{Id}/VersionData`、外すのは `DELETE sobjects/ContentDocumentLink/{Id}`。大きいファイルは multipart (JSON の Base64 は 37.5 MB まで)。
-FileMaker のオブジェクトフィールドと同じく、専用のフィールドとホストのダウンロードの口になる見込み。
+一覧・追加・ダウンロード・関連付けを外す、は実装済み (`CLAUDE.md` の「ファイル (Salesforce Files)」)。残っているもの:
 
-### フロー・Apex の実行 (問 38)
-
-本体の名前で呼ぶ処理の口 (`IDataSourceProcedureConnector`) に載せる。自動起動フローは `POST actions/custom/flow/{API 名}` (`{"inputs":[{...}]}`、結果は要素ごとの `isSuccess`・`outputValues`・`errors`)、
-呼び出し可能 Apex は `POST actions/custom/apex/{クラス名}`。Apex REST (`/services/apexrest/...`) は本文とステータスがクラスごとに違うので対象にするかを決める。送り直さない (書き込みと同じ)。
+- 大きいファイルの追加: 今は JSON の本文の Base64 (回答では 37.5 MB まで) で送る。それより大きいファイルは multipart が要る
+- ファイルそのものの削除 (`DELETE sobjects/ContentDocument/{Id}`): 今は関連付け (`ContentDocumentLink`) を外すだけで、ファイルは Salesforce に残る
+- 版の履歴: 今は最新の版 (`LatestPublishedVersionId`) だけを見せる。新しい版の追加 (`ContentDocumentId` を付けた `ContentVersion` の作成)・古い版のダウンロードはしない
 
 ### レコードタイプ別・連動の選択リスト (問 39)
 
@@ -43,6 +39,11 @@ FileMaker のオブジェクトフィールドと同じく、専用のフィー�
 
 `Sforce-Auto-Assign` (取引先・ケース・リードの割り当てルール。省略は TRUE)・`Sforce-Duplicate-Rule-Header` (`allowSave` など。既定 false) を接続の設定で選べるようにするか。
 トリガー・フロー・入力規則を止めるヘッダーは無い。
+
+### フローの出力の日時を DateTimeField で受ける
+
+今はフロー・Apex の出力を Salesforce が返した JSON の値のまま返すので、日時は文字 (TextField で受ける)。DateTimeField に結ぶと、本体がサーバーのタイムゾーンの時刻として読んでずれる。
+実物の出力の形 (日時・日付の文字の形) を確かめてから、日時として返す方法を決める。
 
 ### 長い条件を本文で送る (問 25)
 
@@ -70,5 +71,6 @@ FileMaker のオブジェクトフィールドと同じく、専用のフィー�
 ### そのほか
 
 - QueryField のモジュール (SOQL を書くモジュール)
+- Apex REST (`/services/apexrest/...`) の呼び出し (問 38)。本文とステータスがクラスごとに違うので対象外にしている (フローと呼び出し可能 Apex は ExecuteSqlField のストアドプロシージャで実行できる)
 - 参照先が複数のオブジェクトの項目 (`WhatId` など) を、相手の種類ごとに画面で扱うこと (今は結合をドット記法で書かず、相手を読んで値で突き合わせるだけ。種類 (`What.Type`) は見ない)
 - 利用者本人の Salesforce の権限での読み書き (委任の OAuth)

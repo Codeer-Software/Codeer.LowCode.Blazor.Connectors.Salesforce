@@ -51,6 +51,11 @@
         "ModulePageType": "Detail"
       },
       {
+        "Title": "取引先の件数 (フロー)",
+        "Module": "AccountCountFlow",
+        "ModulePageType": "Detail"
+      },
+      {
         "Title": "ユーザー",
         "Module": "AppUser"
       }

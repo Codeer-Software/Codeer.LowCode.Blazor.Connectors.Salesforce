@@ -5,6 +5,7 @@
     <Project Path="Example/LowCodeApp.Designer/LowCodeApp.Designer.csproj" />
     <Project Path="Example/LowCodeApp.Server/LowCodeApp.Server.csproj" />
   </Folder>
+  <Project Path="Codeer.LowCode.Blazor.Connectors.Salesforce/Codeer.LowCode.Blazor.Connectors.Salesforce.csproj" />
   <Project Path="Codeer.LowCode.Blazor.Connectors.Salesforce.Designer/Codeer.LowCode.Blazor.Connectors.Salesforce.Designer.csproj" />
   <Project Path="Codeer.LowCode.Blazor.Connectors.Salesforce.Server/Codeer.LowCode.Blazor.Connectors.Salesforce.Server.csproj" />
   <Project Path="Codeer.LowCode.Blazor.Connectors.Salesforce.Test/Codeer.LowCode.Blazor.Connectors.Salesforce.Test.csproj" />

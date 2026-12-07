@@ -27,7 +27,12 @@ namespace Salesforce.Mock
                 }
                 context.Response.StatusCode = response.Status;
                 foreach (var header in response.Headers) context.Response.Headers[header.Key] = header.Value;
-                if (response.Body != null && response.Status != 204)
+                if (response.BodyBytes != null)
+                {
+                    context.Response.ContentType = response.ContentType;
+                    await context.Response.Body.WriteAsync(response.BodyBytes);
+                }
+                else if (response.Body != null && response.Status != 204)
                 {
                     context.Response.ContentType = response.ContentType + "; charset=UTF-8";
                     await context.Response.WriteAsync(response.Body, Encoding.UTF8);

@@ -10,6 +10,7 @@ namespace Codeer.LowCode.Blazor.Connectors.Salesforce.Test
     /// <summary>
     /// メタ情報の更新 (<see cref="SalesforceMetadataFile.UpdateAsync"/>): モックのオブジェクトの一覧と describe を読んで、プロジェクトのサーバー専用ファイルに保存する。
     /// 取り込むオブジェクト (既定の絞り込み・Objects の名指し)・describe をまとめて読む数 (composite/batch は 1 回 25 件まで)・失敗したときにファイルを変えないこと。
+    /// ファイルを付けられるオブジェクトの印 (Files) は、ContentDocumentLink の describe を 1 回足して読む。
     /// </summary>
     [TestFixture(false)]
     [TestFixture(true)]
@@ -62,7 +63,8 @@ namespace Codeer.LowCode.Blazor.Connectors.Salesforce.Test
 
             //照会できる・隠されていない・カスタム設定でない・付随オブジェクトでない・カスタムかレイアウトを持つ。名前に History を含むだけのオブジェクトは外さない
             Assert.That(SavedObjects, Is.EquivalentTo(new[] { "User", "Account", "Contact", "Opportunity", "OpportunityLineItem", "Task", "Delivery__c", "ShippingHistory__c" }));
-            Assert.That(BatchSizes(_h), Is.EqualTo(new[] { 8 }));
+            //選んだ 8 個と、ファイルを付けられるオブジェクトを知るための ContentDocumentLink
+            Assert.That(BatchSizes(_h), Is.EqualTo(new[] { 8, 1 }));
 
             //項目の定義と選択リストの値 (設定の順) が入る。接続の情報は入らない
             var text = Encoding.UTF8.GetString(SavedFile!);
@@ -81,7 +83,70 @@ namespace Codeer.LowCode.Blazor.Connectors.Salesforce.Test
             //名指ししたものは、既定の絞り込みでは外れるオブジェクト (付随オブジェクト) も取り込む
             await SalesforceMetadataFile.UpdateAsync(Connect(_h, e => e.Objects = new() { "Account", "AccountFeed" }), _project);
             Assert.That(SavedObjects, Is.EquivalentTo(new[] { "Account", "AccountFeed" }));
-            Assert.That(BatchSizes(_h), Is.EqualTo(new[] { 2 }));
+            Assert.That(BatchSizes(_h), Is.EqualTo(new[] { 2, 1 }));
+        }
+
+        //メタ情報のファイルで "Files": true が付いているオブジェクト
+        List<string> ObjectsWithFiles()
+        {
+            using var json = JsonDocument.Parse(SavedFile!);
+            return json.RootElement.GetProperty("Objects").EnumerateArray()
+                .Where(e => e.TryGetProperty("Files", out var files) && files.ValueKind == JsonValueKind.True)
+                .Select(e => e.GetProperty("Name").GetString()!).ToList();
+        }
+
+        [Test]
+        public async Task ファイルを付けられるオブジェクトにだけ_Files_の印を保存する()
+        {
+            await SalesforceMetadataFile.UpdateAsync(Connect(_h), _project);
+
+            //ContentDocumentLink の LinkedEntityId の referenceTo に入っているオブジェクトだけ (入っていないものにはキーごと書かない)
+            Assert.That(ObjectsWithFiles(), Is.EquivalentTo(new[] { "User", "Account", "Contact", "Opportunity", "Delivery__c" }));
+            Assert.That(Encoding.UTF8.GetString(SavedFile!).Split("\"Files\"").Length - 1, Is.EqualTo(5));
+            var file = SalesforceMetadataFile.FromProject(_project);
+            Assert.That(file.Find(TestConnections.DataSourceName, "Account")!.ToTableDefinition().Columns.Select(e => e.Name), Has.Some.EqualTo("Files"));
+            Assert.That(file.Find(TestConnections.DataSourceName, "Task")!.ToTableDefinition().Columns.Select(e => e.Name), Has.None.EqualTo("Files"));
+            //ContentDocumentLink そのものは取り込まない (名指ししていない)
+            Assert.That(SavedObjects, Has.None.EqualTo("ContentDocumentLink"));
+        }
+
+        [Test]
+        public async Task ContentDocumentLink_を名指ししていれば_describe_は足さない()
+        {
+            await SalesforceMetadataFile.UpdateAsync(Connect(_h, e => e.Objects = new() { "Account", "Task", "ContentDocumentLink" }), _project);
+            Assert.That(BatchSizes(_h), Is.EqualTo(new[] { 3 }));
+            Assert.That(ObjectsWithFiles(), Is.EqualTo(new[] { "Account" }));
+        }
+
+        [TestCase(404)]
+        [TestCase(403)]
+        public async Task ContentDocumentLink_を_describe_できなければどのオブジェクトにも付けない(int status)
+        {
+            _h.Mock.FailDescribe("ContentDocumentLink", status);
+            await SalesforceMetadataFile.UpdateAsync(Connect(_h), _project);
+
+            //例外にしない。ほかの定義はいつもどおり保存する
+            Assert.That(SavedObjects, Has.Count.EqualTo(8));
+            Assert.That(ObjectsWithFiles(), Is.Empty);
+            Assert.That(Encoding.UTF8.GetString(SavedFile!), Does.Not.Contain("\"Files\""));
+            Assert.That(SalesforceMetadataFile.FromProject(_project).Find(TestConnections.DataSourceName, "Account")!.ToTableDefinition().Columns.Select(e => e.Name), Has.None.EqualTo("Files"));
+        }
+
+        [TestCase(500, SalesforceErrorKind.ServiceUnavailable)]
+        [TestCase(503, SalesforceErrorKind.ServiceUnavailable)]
+        [TestCase(400, SalesforceErrorKind.InvalidRequest)]
+        public async Task ContentDocumentLink_の_describe_が_404_と_403_以外で失敗したらエラーでファイルを変えない(int status, SalesforceErrorKind kind)
+        {
+            await SalesforceMetadataFile.UpdateAsync(Connect(_h), _project);
+            var before = SavedFile!;
+            Assert.That(ObjectsWithFiles(), Is.Not.Empty);
+
+            //一時的な障害のとき、ファイルの列の無いメタ情報で上書きしない
+            _h.Mock.FailDescribe("ContentDocumentLink", status);
+            var e = Assert.ThrowsAsync<SalesforceException>(() => SalesforceMetadataFile.UpdateAsync(Connect(_h), _project))!;
+            Assert.That(e.Kind, Is.EqualTo(kind));
+            Assert.That(e.Message, Does.Contain("ContentDocumentLink"));
+            Assert.That(SavedFile, Is.EqualTo(before));
         }
 
         [Test]
@@ -153,14 +218,16 @@ namespace Codeer.LowCode.Blazor.Connectors.Salesforce.Test
             h.Mock.ClearRequests();
 
             await SalesforceMetadataFile.UpdateAsync(Connect(h), _project);
-            Assert.That(BatchSizes(h), Is.EqualTo(new[] { 25, 25, 10 }));
+            //最後の 1 件は ContentDocumentLink (この組織には無いので 404 = ファイルの印は付かない)
+            Assert.That(BatchSizes(h), Is.EqualTo(new[] { 25, 25, 10, 1 }));
+            Assert.That(Encoding.UTF8.GetString(SavedFile!), Does.Not.Contain("\"Files\""));
             Assert.That(SavedObjects, Is.EquivalentTo(Enumerable.Range(1, count).Select(Name)));
 
             //名指しでも同じ
             h.Mock.ClearRequests();
             var named = Enumerable.Range(1, 26).Select(Name).Reverse().ToList();
             await SalesforceMetadataFile.UpdateAsync(Connect(h, e => e.Objects = named), _project);
-            Assert.That(BatchSizes(h), Is.EqualTo(new[] { 25, 1 }));
+            Assert.That(BatchSizes(h), Is.EqualTo(new[] { 25, 1, 1 }));
             Assert.That(SavedObjects, Is.EquivalentTo(named));
         }
     }

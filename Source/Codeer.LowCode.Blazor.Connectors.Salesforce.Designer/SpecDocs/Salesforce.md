@@ -2,7 +2,7 @@
 
 「Salesforce の取引先を一覧したい」「Salesforce の商談を画面から直したい」と言われたらこれ。
 データソースが Salesforce のモジュールは、**DB のテーブルに結び付けたモジュールと同じ作り**で、読み書きの先が Salesforce の組織のオブジェクト (標準オブジェクト・カスタムオブジェクト) になる。
-フィールドもスクリプトも専用のものは無い。URL・JSON・SOQL を書くことも無い。
+専用のフィールドは、レコードに付いたファイルを扱う「Salesforce のファイル」(下の「ファイル」) だけ。スクリプトに専用のものは無い。URL・JSON・SOQL を書くことも無い。
 
 Salesforce のデータソースかどうかは、データソースの `ConnectionString` が `Provider=Salesforce;` で始まることで分かる (`DataSourceType` は `Connector` と書かれている)。
 扱えるオブジェクトは、メタ情報に取り込んだものだけ。取り込むオブジェクトは接続文字列の `Objects` (API 名のカンマ区切り) で決まり、`Objects` が無ければ組織の業務用らしいオブジェクトが自動で選ばれる。
@@ -13,7 +13,7 @@ Salesforce のデータソースかどうかは、データソースの `Connect
 Salesforce のオブジェクトが 1 つも出てこない・要るオブジェクトや項目が無いときは、このファイルが無いか古い。
 ユーザーにデザイナのメニュー **Tools > Salesforce のメタ情報を更新** を実行してもらう (このファイルを手で書き換えない)。更新したらデザインをデプロイし直してもらう (アプリも同じファイルを読む)。
 
-メタ情報のファイルの形: `{"ApiVersion": "68.0", "Objects": [{"Name", "Label", "Custom", "Createable", "Updateable", "Deletable", "Fields": [...]}]}`。
+メタ情報のファイルの形: `{"ApiVersion": "68.0", "Objects": [{"Name", "Label", "Custom", "Createable", "Updateable", "Deletable", "Fields": [...], "Files"}]}` (`Files` が true のオブジェクトはファイルを付けられる)。
 項目 (`Fields` の要素) は `Name` (API 名)・`Label`・`Type` (Salesforce の型)・`Length`・`Precision`・`Scale`・`Nillable`・`Createable`・`Updateable`・`Calculated`・`AutoNumber`・`DefaultedOnCreate`・
 `Filterable`・`Sortable`・`Groupable`・`ReferenceTo` (参照先のオブジェクト)・`RelationshipName`・`PicklistValues` (`Value`・`Label`・`Active`)・`RestrictedPicklist`・`NameField`・`ExternalId`・`Unique` など。
 false・0・null のキーは書かれていない (無いキーは false)。
@@ -45,6 +45,7 @@ Id はレイアウトに置かない (一覧にも出さない)。人が見る�
 | `datetime` | DateTimeField。**`SaveAsUtc: true`** (Salesforce の日時は UTC の時点) |
 | `reference` (参照) | LinkField (下の「ほかのオブジェクトを指す項目」) |
 | `id` | Id フィールドだけ |
+| 列 `Files` (メタ情報のオブジェクトの `Files` が true のときだけある。`Fields` には無い) | Salesforce のファイルのフィールド (下の「ファイル」) |
 
 - `base64` (添付の中身)・`address` / `location` (複合項目) はメタ情報に入らない (列にならない)。住所は構成する項目 (`BillingCity` など) を TextField で結ぶ
 - 使う項目だけをフィールドにする。フィールドにしていない項目は読みも書きもしない
@@ -100,6 +101,31 @@ DB の親子と同じ作り。子のオブジェクトに親を指す参照の�
 - 子の行は 1 件ずつ Salesforce に書かれる。途中で失敗したとき、そこまでに書いた行は残る (下の「保存」)
 - 主従関係の子 (親を消すと子も消える) で親の参照が更新できない項目は、子の行を別の親に付け替えられない
 
+### ファイル (レコードに付いたファイル)
+
+メタ情報のファイルでオブジェクトの `Files` が true なら、そのオブジェクトのテーブルに列 `Files` がある (Salesforce の項目ではない。レコードに付いたファイル = Salesforce Files の一覧)。
+この列には **Salesforce のファイルのフィールド** だけを結ぶ (TextField などを結ばない)。`Files` が無いオブジェクトには置かない (デザインチェックで列が無いエラーになる)。
+
+```json
+{
+  "DbColumn": "Files",
+  "DisplayName": "ファイル",
+  "Name": "Files",
+  "TypeFullName": "Codeer.LowCode.Blazor.Connectors.Salesforce.SalesforceFilesFieldDesign"
+}
+```
+
+- `MaxFileSizeMB`: 1 ファイルの大きさの上限 (MB。既定 10。1 以上)。大きなファイルには向かない。
+  1 回の保存で足すファイルは全部が 1 つの要求に入るので、合計で約 20 MB までが目安 (同じモジュールに ExecuteSqlField か JsonField があると、値が要求に 2 回入るので約 10 MB。それ以上はアプリ側で保存の要求の大きさの上限を上げる必要がある。Salesforce 側の上限は 1 ファイル 37.5 MB)。`MaxFileSizeMB` をこれより大きくしない
+- 詳細のレイアウトに置く。ファイルの一覧 (名前・大きさ)・ダウンロード・追加・外す、ができる。足した・外したファイルは、レコードの保存で Salesforce に送られる (レコードのほかの項目の保存の後)
+- 外すのはレコードとの関連付けだけ (ファイルそのものは Salesforce に残る)。外すファイルがもうそのレコードに付いていないとき (ほかの人が先に外した) は、エラーにならず飛ばされる
+- ファイルの保存が途中で失敗すると保存はエラーになるが、レコードの項目とそこまでのファイルは保存されている (新規のレコードも作られている。そのまま保存し直すと二重になる)
+- 表示だけにするなら、レイアウトで `IsViewOnly: true` (一覧とダウンロードだけになる)
+- 一覧のレイアウトにも置ける (行ごとのファイルの名前が出る)。使わない一覧には置かない (行のファイルを読む照会が増える)
+- **検索・並び・集計・LinkField / ListField の結び付けには使えない** (エラーになる)。検索のレイアウトに置かない。一覧の列にするなら `CanUserSort: false`
+- レコードのコピーではファイルは写らない。レコードを削除してもファイルは Salesforce に残る
+- ダウンロードは、アプリにダウンロードの口 (`api/salesforce/files/download`) が組み込まれているときだけ動く (組み込みはアプリの開発者の作業。デザインでは決められない)
+
 ### 楽観ロック
 
 - 最終更新日時の項目 `SystemModstamp` (無ければ `LastModifiedDate`) に、`Name: "OptimisticLocking"` の OptimisticLockingField を結ぶ。**`IncrementVersion` は false のまま** (既定。版は Salesforce が進める。true にしない)
@@ -153,9 +179,39 @@ LinkField の値 (相手の Id) での検索、LinkField 越しの項目の表�
 - 保存の結果が分からないエラー (通信が切れた・Salesforce の障害) のときは、同じ保存をすぐにやり直さず、Salesforce で保存されたかを確かめてもらう (コネクターは書き込みを送り直さない)
 - 削除はごみ箱へ移す。無い行・削除済みの行 (Salesforce が 404 を返す行) の削除は何もしない。無い行の更新は失敗する
 
+## フロー・Apex の実行 (ExecuteSqlField)
+
+ExecuteSqlField の `CommandType` を `StoredProcedure` にすると、Salesforce の自動起動フロー・呼び出し可能 Apex を実行する。文 (`<モジュール名>.<フィールド名>.sql` のファイル) には処理の名前だけを書く:
+
+- `flow/<フローの API 名>` (例 `flow/Escalate_to_Case`) / `apex/<Apex のクラス名>` (例 `apex/ns__CloseAction`)。前置きは小文字。名前は英数字と `_` だけ。ほかの形は保存がエラーになる
+- 入力・入出力のパラメータがフローの入力の変数・Apex の引数になる (パラメータの名前 = 変数名。同じ名前の `DbColumn` のフィールドの値が入る)。`DbType` は見ない
+- 出力・入出力のパラメータには、フローの出力の変数の同じ名前の値が戻る (無ければ空)。Apex の戻り値は「実行の結果」と方向が戻り値 (`ReturnValue`) のパラメータに戻る
+- 出力の値は Salesforce が返した値のまま (文字・数・真偽)。**日時の出力は文字で返るので TextField で受ける** (DateTimeField に結ぶと、サーバーのタイムゾーンの時刻として読まれてずれる)
+- 表を持たない実行用のモジュール (`DbTable` なし・`Timing: Standalone`・入力と結果のフィールドと SubmitButton) に置くと、ボタンで処理だけを動かせる
+- 行の保存と一緒に動かす設定 (`Timing: Create` など) では、処理が失敗しても先に書いた行は残る (トランザクションに入らない)
+- 処理は送り直さない。フロー・Apex の失敗は保存のエラーになる (利用者の画面に出る文言はアプリが決める。Salesforce のエラーの文言がそのまま出るとは限らない)
+- 日時の引数は UTC で送られる。表を持たない実行用のモジュールの DateTimeField は **`SaveAsUtc: true`** にする (false だと、画面の時刻がそのまま UTC の時刻として送られてずれる)
+- Apex REST (`/services/apexrest/...`) は呼べない
+
+```json
+{
+  "ExecuteSqlSetting": {
+    "CommandType": "StoredProcedure",
+    "Parameters": [
+      { "Name": "Industry", "DbType": "text" },
+      { "Name": "Count", "DbType": "numeric", "DbParameterDirection": "Output" }
+    ]
+  },
+  "Name": "RunFlow",
+  "TypeFullName": "Codeer.LowCode.Blazor.Repository.Design.ExecuteSqlFieldDesign"
+}
+```
+
+(文のファイル `<モジュール名>.RunFlow.sql` の中身は `flow/CountAccounts`。`Industry` / `Count` は同じ名前の `DbColumn` のフィールド)
+
 ## やってはいけないこと
 
-- **Salesforce のデータソースで SQL を書かない** (QueryField のモジュール、ExecuteSqlField)。Salesforce のデータソースでは SQL もストアドプロシージャも実行できない (ExecuteSqlField があるモジュールは保存がエラーになる)
+- **Salesforce のデータソースで SQL を書かない** (QueryField のモジュール、`CommandType` が `Sql` の ExecuteSqlField)。SQL 文の ExecuteSqlField があるモジュールは保存がエラーになる (ストアドプロシージャはフロー・Apex の実行。上記)
 - **退避つきの削除 (削除したレコードを別の表へ移す設定) を Salesforce のモジュールに付けない** (削除がエラーになる)
 - **DateTimeField を `SaveAsUtc: false` のままにしない** (Salesforce の日時は UTC。画面の時刻がずれる)
 - **楽観ロックの `IncrementVersion` を最終更新日時の項目で true にしない**
@@ -166,10 +222,10 @@ LinkField の値 (相手の Id) での検索、LinkField 越しの項目の表�
 
 ## 扱えないもの
 
-- ファイル (Salesforce Files・添付)・住所と位置情報の複合項目・base64 の項目
+- ファイルそのものの削除・ファイルの版の履歴・大きなファイル・以前の形式の添付 (Attachment)・住所と位置情報の複合項目・base64 の項目
 - レコードタイプごとの選択リストの候補・連動選択リスト
 - 外部 ID での登録・更新 (upsert)
-- フロー・Apex の実行
+- Apex REST の呼び出し
 - 削除済み (ごみ箱) の行の読み出し・復元
 - 参照先が複数のオブジェクトの項目の LinkField
 - 上の「項目の性質で使えないもの」の検索・並び

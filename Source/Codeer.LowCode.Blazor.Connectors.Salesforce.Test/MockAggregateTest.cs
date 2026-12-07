@@ -149,7 +149,6 @@ namespace Codeer.LowCode.Blazor.Connectors.Salesforce.Test
         public async Task 時刻の最小と最大は秒まで()
         {
             //時刻は Salesforce で集計できないのでメモリで集計する。期待値は d1 (10:30:00) と d5 (23:45:30.500)。
-            //(2026-12-06 時点で失敗: コネクターは TimeOnly を返すが、本体の AggregateSqlCreator.ToFieldValue が TimeOnly を文字 ("23:45") にしてから読み直して秒を落とす)
             var byTime = new AggregateCondition("Delivery");
             byTime.Groups.Add(new ValueGroup { Variable = "IsUrgent.Value" });
             byTime.Measures.Add(M(AggregateFunction.Min, "DeliveryTime.Value"));

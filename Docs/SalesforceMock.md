@@ -95,7 +95,7 @@ var http = app.GetTestClient();   // BaseAddress は http://localhost/。instanc
 | `ExceedRequestLimitNext(count, method, pathContains)` | 403 `REQUEST_LIMIT_EXCEEDED` "TotalRequests Limit exceeded." |
 | `FailNextRaw(status, body, contentType)` / `RedirectNext(location, status)` | JSON でない応答 (HTML のエラーページ)・リダイレクト |
 | `DisconnectNext(...)` / `DelayNext(delay, ...)` | 応答せずに切る・遅らせる |
-| `FailAfterWrite(status, count, method)` / `DisconnectAfterWrite(count, method)` | 書き込み (sobjects の POST / PATCH / DELETE) を済ませてから、応答をエラーにする・切る (書いたかどうか分からない状況) |
+| `FailAfterWrite(status, count, method)` / `DisconnectAfterWrite(count, method)` | 書き込み (sobjects の POST / PATCH / DELETE とアクションの実行) を済ませてから、応答をエラーにする・切る (書いたかどうか分からない状況) |
 | `ClearFaults()` | 仕込んだ障害を全部消す |
 
 `method` / `pathContains` を付けると、合う要求にだけ効きます。行の操作の誤りは `InvalidOperationException` (`"エラーコード: 文言"`) です。
@@ -115,8 +115,41 @@ D = `/services/data/v68.0` (版はデータのファイルの `apiVersion`)。�
 | `POST D/sobjects/X` | 作成 (201 `{"id","success":true,"errors":[]}`) |
 | `PATCH D/sobjects/X/{Id}` | 更新 (204)。`If-Unmodified-Since` で楽観ロック (412) |
 | `DELETE D/sobjects/X/{Id}` | 削除 (204) |
+| `POST D/actions/custom/flow/{名前}` / `POST D/actions/custom/apex/{名前}` | フロー・呼び出し可能 Apex の実行 (下の「アクション」) |
+| `POST D/sobjects/ContentVersion` | ファイルの版の作成 (下の「ファイル」) |
+| `GET D/sobjects/ContentVersion/{Id}/VersionData` | ファイルの中身 (`application/octet-stream`) |
 
 URI が 16,384 バイトを超えると 414 (HTML)、URI とヘッダーの合計が超えると 431 です。
+
+## アクション (フロー・呼び出し可能 Apex)
+
+決まった名前の動作だけを持ちます (データのファイルには書きません)。データは変えません。
+
+| 名前 | 動作 |
+|---|---|
+| `flow/Echo` | 入力の項目をそのまま `outputValues` に返す |
+| `flow/Stamp` | 入力の項目を `outputValues` に返す。文字の値には末尾に ` (done)` を付ける (入力と違う値が返るので、入出力の変数の書き戻しを確かめられる) |
+| `flow/CountAccounts` | 取引先の数を `outputValues.Count` に返す。入力 `Industry` に値があれば、業種がそれと同じ行だけ (大文字小文字を区別しない) |
+| `flow/Fail` | 失敗 (400・`isSuccess` false・`errors[0]` は `FLOW_ELEMENT_ERROR` "An error occurred at element MyDecision (Decision).") |
+| `apex/Greeting` | 入力 `name` から `"Hello, {name}"` を `outputValues.output` (Apex の戻り値) に返す |
+
+- 本文は `{"inputs":[{...}]}` で、要素は 1 つ (コネクターは 1 回に 1 つだけ送る)。ほかの形は 400 `MALFORMED_QUERY`、JSON でなければ 400 `JSON_PARSER_ERROR`、application/json でなければ 415
+- 成功は 200 で結果の配列 (要素 1 つ: `actionName`・`errors` (null)・`invocationId`・`isSuccess`・`outcome`・`outputValues`・`sortOrder`・`version`)。フローの `outputValues` には `Flow__InterviewGuid` と `Flow__InterviewStatus` (`Finished`) も入ります
+- 上に無い名前は 404 `NOT_FOUND`。POST 以外は 405
+
+## ファイル (Salesforce Files)
+
+ファイルそのもの (`ContentDocument`・069)・版 (`ContentVersion`・068)・レコードとの関連付け (`ContentDocumentLink`・06A) を、データのファイルのオブジェクトとして持ちます (照会・describe はほかのオブジェクトと同じ)。中身のバイト列だけモックが別に持ちます。
+
+- `POST D/sobjects/ContentVersion`: 本文は `Title`・`PathOnClient`・`VersionData` (Base64)・`FirstPublishLocationId` だけ (ほかの項目は「コネクターが出さない形」の 400)。
+  `ContentDocument` と `ContentVersion` を作り、`FirstPublishLocationId` のレコードとの関連付け (`ShareType` V) と、実行ユーザーとの関連付け (`ShareType` I) を作ります。応答は 201 `{"id": 版の Id, "success": true, "errors": []}`。
+  `Title` を省くと `PathOnClient` から拡張子を除いたもの。拡張子 (`FileExtension`) は `PathOnClient` の最後の `.` より後ろを小文字にしたもの
+- ファイルを付けられるのは、`ContentDocumentLink` の `LinkedEntityId` の `referenceTo` にあるオブジェクトだけ (付属のデータでは Account・Contact・Opportunity・Delivery__c・User)
+- `ContentDocumentLink` の照会は、WHERE の最外か AND の中に `LinkedEntityId` か `ContentDocumentId` の `=` / `IN` が要ります (無ければ 400 `MALFORMED_QUERY`。副照会でも同じ)
+- 関連付けを外すのは `DELETE D/sobjects/ContentDocumentLink/{Id}` (ほかのオブジェクトの削除と同じ口。204)。ファイルそのものと版は残ります
+- `ContentDocument` は作成できず、`ContentVersion` は削除できません (版の作成は上の専用の口だけ)
+
+テストからは `mock.AddFile(recordId, fileName, content, title?)` (戻り値は `MockFileIds` = ファイル・版・関連付けの Id)・`mock.LinkFile(documentId, recordId)` (もうあるファイルを別のレコードにも付ける)・`mock.GetFileContent(versionId)` を使います。
 
 ## SOQL
 
@@ -192,8 +225,11 @@ URI が 16,384 バイトを超えると 414 (HTML)、URI とヘッダーの合�
 - `formula` は `multiply` (列 × 係数)・`product` (列 × 列)・`concat` (列を区切りでつなぐ) の 3 種類だけ。`autoNumber` は `D-{00000}` の形
 - Id・CreatedDate・CreatedById・LastModifiedDate・LastModifiedById・SystemModstamp は自動で足します (CreatedById / LastModifiedById は User があるときだけ)
 - 行の `$key` は名前、`"@キー"` は参照の値。行の Id は keyPrefix + 連番 + 検査の 3 文字 (18 桁)
+- 最上位の `files` は初期のファイル: `[{"record": "付けるレコードの $key", "name": "ファイル名", "text": "中身の文字 (UTF-8)"}]`。`text` の代わりに `base64`、タイトルを決めるなら `title`。
+  書くには `objects` に ContentDocument・ContentVersion・ContentDocumentLink が要ります
 
 付属のデータ (架空): User・Account (親子 3 段・名前に `'` / `%` / `_` / `\` を含む行・大文字小文字だけ違う行)・Contact (取引先の無い行)・Opportunity (取引先の無い行・同じ完了日・1 億 3,900 万)・OpportunityLineItem (主従で親と一緒に消える)・Task (多態の参照 What)・Delivery__c (カスタムオブジェクト。自動採番・複数選択・時刻・同じ日時の行・親の無い行)。
+ファイル (ContentDocument・ContentVersion・ContentDocumentLink。layoutable でないので、`Objects` を省いたメタ情報には入りません) と、取引先「サンプル商事」に付いた 2 つのファイルもあります。
 一覧の絞り込みを試すための AccountFeed・AccountHistory・AppSetting__c (カスタム設定)・ShippingHistory__c・LegacyItem (非推奨)・Organization (layoutable でない)・ProcessInfo (queryable でない) もあります。
 
 ## 実物と同じとは限らない点
@@ -210,6 +246,9 @@ URI が 16,384 バイトを超えると 414 (HTML)、URI とヘッダーの合�
 - 版の一覧・トークンの応答の `id` / `signature` などは形だけ合わせた値です
 - 要求数の上限は数えていません (`ExceedRequestLimitNext` で起こすだけ)。`Sforce-Limit-Info` は固定値です
 - 応答の `nextRecordsUrl` の locator は `01gMOCK` で始まるモック独自の形です。期限はありません
+- ファイル: 共有 (誰に見えるか)・大きさの上限・版の履歴はありません。`ContentDocumentLink` の照会の制約は、上に書いた形だけを見ます (実物の制約の正確な形は確かめていません)。
+  ファイルを足しても親のレコードの最終更新日時は動きません
+- アクションは決まった 5 つの名前だけです。フローの実行の権限・Apex クラスへのアクセス・入力の変数の型の確かめはありません。失敗の応答の形・無い名前の 404 は公式の例から決めたものです
 
 ## モックが決めたエラー
 
@@ -238,6 +277,11 @@ URI が 16,384 バイトを超えると 414 (HTML)、URI とヘッダーの合�
 | SELECT の別名を HAVING / ORDER BY に | 400 | `MALFORMED_QUERY` |
 | Id の値の誤り (SOQL) | 400 | `INVALID_QUERY_FILTER_OPERATOR` "invalid ID field: x" |
 | コネクターが出さない形 | 400 | `MALFORMED_QUERY` "Salesforce.Mock does not accept this form (the connector must not send it): ..." |
+| `ContentDocumentLink` の照会に LinkedEntityId / ContentDocumentId の = / IN が無い | 400 | `MALFORMED_QUERY` "Implementation restriction: ContentDocumentLink requires a filter by a single Id on ContentDocumentId or LinkedEntityId using the equals operator or multiple Id's using the IN operator." |
+| 版の作成: `PathOnClient` / `VersionData` が無い・中身が 0 バイト | 400 | `REQUIRED_FIELD_MISSING` "Required fields are missing: [VersionData]" |
+| 版の作成: `VersionData` が Base64 でない・値が文字でない | 400 | `JSON_PARSER_ERROR` |
+| 版の作成: `FirstPublishLocationId` が Id の形でない / 無いレコード / ファイルを付けられないオブジェクト | 400 | `MALFORMED_ID` / `INVALID_CROSS_REFERENCE_KEY` / `FIELD_INTEGRITY_EXCEPTION` |
+| 無い版の `VersionData` | 404 | `NOT_FOUND` |
 | トークン: form-urlencoded でない | 400 | `invalid_request` |
 | トークン: grant_type の違い / client_id の違い / secret の違い | 400 | `unsupported_grant_type` / `invalid_client_id` "client identifier invalid" / `invalid_client` "invalid client credentials" |
 | 414 / 431 | 414 / 431 | HTML のエラーページ |

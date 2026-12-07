@@ -1,13 +1,13 @@
 # サンプルアプリ (Source/Example) を手元で動かす
 
 `Source/Example` は、コネクターを組み込んだ Web アプリ (Cookie 認証のテンプレート) とデザイナ、そのデザインのプロジェクトです。
-Salesforce のモックにつないで、取引先・取引先責任者・商談 (商談品目つき)・納品の一覧・検索・詳細・保存と、集計を試せます。
+Salesforce のモックにつないで、取引先・取引先責任者・商談 (商談品目つき)・納品の一覧・検索・詳細・保存と、集計・フローの実行・ファイル (取引先に付いたファイルの一覧・追加・ダウンロード・外す) を試せます。
 
 | フォルダ | 内容 |
 |---|---|
-| `LowCodeApp.Server` / `LowCodeApp.Client` / `LowCodeApp.Client.Shared` | Web アプリ。コネクターの組み込みは `LowCodeApp.Server/Infrastructure/DataService.cs` (`DbAccessor` の `Connectors` に `SalesforceConnector` を渡す所) |
+| `LowCodeApp.Server` / `LowCodeApp.Client` / `LowCodeApp.Client.Shared` | Web アプリ。コネクターの組み込みは `LowCodeApp.Server/Infrastructure/DataService.cs` (`DbAccessor` の `Connectors` に `SalesforceConnector` を渡す所)。ファイルのフィールドの組み込みは `LowCodeApp.Server/Program.cs` と `LowCodeApp.Client.Shared/Services/AppInfoService.cs` (`SalesforceFieldsInitializer.Initialize()`)・ダウンロードの口 `LowCodeApp.Server/Controllers/SalesforceFilesController.cs` |
 | `LowCodeApp.Designer` | コネクターを組み込んだデザイナ (結線は `App.xaml.cs` と `DbAccessorFactory.cs`) |
-| `Design` | デザインのプロジェクト (`app.clprj`)。モジュール `Account` / `Contact` / `Opportunity` / `OpportunityLineItem` / `Delivery` (Salesforce)、`SalesByAccount` (集計の画面) と `AppUser` (ログインするユーザー・SQLite) |
+| `Design` | デザインのプロジェクト (`app.clprj`)。モジュール `Account` / `Contact` / `Opportunity` / `OpportunityLineItem` / `Delivery` (Salesforce)、`SalesByAccount` (集計の画面)・`AccountCountFlow` (フローの実行の画面) と `AppUser` (ログインするユーザー・SQLite) |
 | `Data/main.sql` | ログインするユーザーの表と、最初のユーザー (admin / admin) |
 
 .NET 10 の SDK が要ります (デザイナとモックは .NET 8)。CLB のライセンスを登録したマシンで動かします。
@@ -78,18 +78,19 @@ dotnet run --project Source/Example/LowCodeApp.Server --launch-profile http
 
 | モジュール | 内容 |
 |---|---|
-| `Account` (メニューの「取引先」) | `Account`。種別・業種は選択リストを写した Enum (`AccountType` / `AccountIndustry`。画面には表示ラベル、Salesforce には API 値)。詳細に取引先責任者と商談の一覧 (行を押すとその詳細へ) |
+| `Account` (メニューの「取引先」) | `Account`。種別・業種は選択リストを写した Enum (`AccountType` / `AccountIndustry`。画面には表示ラベル、Salesforce には API 値)。詳細に取引先責任者と商談の一覧 (行を押すとその詳細へ) と、ファイル (列 `Files`・Salesforce のファイルのフィールド。「サンプル商事」に 2 つ付いています。足す・外すは保存で反映) |
 | `Contact` (「取引先責任者」) | `Contact`。取引先へのリンク (取引先名を表示・取引先名で検索) |
 | `Opportunity` (「商談」) | `Opportunity`。取引先へのリンク・フェーズ (Enum `OpportunityStage`)・数式の税込金額 (表示だけ)・楽観ロック (`SystemModstamp`) と、商談品目の一覧 (詳細の中で足す・直す・消す)・納品の一覧。一覧は取引先名と完了予定日で並ぶ (親の項目での並び) |
 | `OpportunityLineItem` | 商談品目。商談の詳細の中の一覧の行。合計金額は数式 (表示だけ)。メニューには出しません |
 | `Delivery` (「納品」) | カスタムオブジェクト `Delivery__c`。自動採番の納品番号 (表示だけ)・日時 (`SaveAsUtc`)・時刻・複数選択リスト (`Gift;Express` の文字)・状況 (Enum `DeliveryStatus`)・長いテキストエリアの備考 |
 | `SalesByAccount` (「取引先別の商談金額」) | 商談の金額を 取引先 × フェーズ で集計するクロス集計 (スクリプトの `ModuleAggregator`)。金額の多い 5 社だけを出す |
+| `AccountCountFlow` (「取引先の件数 (フロー)」) | 業種を選んでボタンを押すと、フロー `CountAccounts` を実行して取引先の件数を出す (ExecuteSqlField のストアドプロシージャ。文は `flow/CountAccounts`)。モックにあるフローなので、実物の組織では同じ API 名の自動起動フロー (入力 `Industry`・出力 `Count`) を作る |
 
 DB とデザインの置き場所は `LowCodeApp.Server/appsettings.Development.json` (`ConnectionStrings:Main`・`DesignFileDirectory`) です。環境変数 `ConnectionStrings__Main`・`DesignFileDirectory` でも上書きできます。
 
 ## 実物の Salesforce につなぐ
 
-サンプルのデザインはモックのオブジェクト (カスタムオブジェクト `Delivery__c` と、`Opportunity` のカスタム項目 `AmountWithTax__c`・`Account` の `AccountCode__c`) を前提にしています。
+サンプルのデザインはモックのオブジェクト (カスタムオブジェクト `Delivery__c` と、`Opportunity` のカスタム項目 `AmountWithTax__c`・`Account` の `AccountCode__c`) とフロー `CountAccounts` を前提にしています。
 実物の組織で試すときは、これらを組織に作るか、デザインから外してください。実物の商談品目は価格表エントリ (`PricebookEntryId`) などが要るので、サンプルの商談品目の一覧のままでは追加できません。
 
 1. **デザインのプロジェクトを写す**: `Source/Example/Design` をリポジトリの外のフォルダに写し、以下はその写しで行います (リポジトリのメタ情報のファイルはモックの定義なので、書き換えない)

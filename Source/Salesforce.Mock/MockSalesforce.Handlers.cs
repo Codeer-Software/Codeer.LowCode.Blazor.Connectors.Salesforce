@@ -44,7 +44,8 @@ namespace Salesforce.Mock
             {
                 response = Error(e);
             }
-            if (response.Status is >= 200 and < 300 && request.Method is "POST" or "PATCH" or "DELETE" && request.Path.Contains("/sobjects/", StringComparison.Ordinal))
+            if (response.Status is >= 200 and < 300 && request.Method is "POST" or "PATCH" or "DELETE" &&
+                (request.Path.Contains("/sobjects/", StringComparison.Ordinal) || request.Path.Contains("/actions/custom/", StringComparison.Ordinal)))
             {
                 var after = TakeFault(FaultTiming.AfterWrite, request);
                 if (after != null) return FaultResponse(after);
@@ -87,6 +88,8 @@ namespace Salesforce.Mock
             MockResponse response = rest switch
             {
                 ["sobjects"] => request.Method == "GET" ? DescribeGlobal() : MethodNotAllowed(request.Method, "GET,HEAD"),
+                ["sobjects", VersionObject] => request.Method == "POST" ? CreateContentVersion(request) : MethodNotAllowed(request.Method, "POST"),
+                ["sobjects", VersionObject, var id, "VersionData"] => request.Method == "GET" ? VersionData(id) : MethodNotAllowed(request.Method, "GET,HEAD"),
                 ["sobjects", var name] => request.Method == "POST" ? Create(request, name) : MethodNotAllowed(request.Method, "POST"),
                 ["sobjects", var name, var id] => request.Method switch
                 {
@@ -97,6 +100,7 @@ namespace Salesforce.Mock
                 ["composite", "batch"] => request.Method == "POST" ? Batch(request) : MethodNotAllowed(request.Method, "POST"),
                 ["query"] => request.Method == "GET" ? Query(request) : MethodNotAllowed(request.Method, "GET,HEAD"),
                 ["query", var locator] => request.Method == "GET" ? QueryMore(locator) : MethodNotAllowed(request.Method, "GET,HEAD"),
+                ["actions", "custom", var type, var name] => InvokeAction(request, type, name),
                 _ => throw MockApiException.NotFound(),
             };
             response.Headers["Sforce-Limit-Info"] = $"api-usage={_apiUsage.ToString(CultureInfo.InvariantCulture)}/15000";

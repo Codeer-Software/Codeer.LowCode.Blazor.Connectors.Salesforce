@@ -30,6 +30,8 @@ namespace Salesforce.Mock
     {
         public int Status { get; init; }
         public string? Body { get; init; }
+        /// <summary>文字でない本文 (ファイルの中身)。あれば Body の代わりにそのまま返す。</summary>
+        public byte[]? BodyBytes { get; init; }
         public string ContentType { get; init; } = "application/json";
         public Dictionary<string, string> Headers { get; } = new(StringComparer.OrdinalIgnoreCase);
         public bool Abort { get; init; }
