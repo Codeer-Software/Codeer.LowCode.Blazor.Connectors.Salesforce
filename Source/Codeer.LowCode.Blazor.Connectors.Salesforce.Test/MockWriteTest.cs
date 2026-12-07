@@ -208,6 +208,43 @@ namespace Codeer.LowCode.Blazor.Connectors.Salesforce.Test
             Assert.That(_h.WriteRequests, Is.Empty);
         }
 
+        //本体は一覧の行の更新にも親への結び付きの値 (主従の親の参照 = 作成でしか書けない) を入れて送る
+        [TestCase(false)]
+        [TestCase(true)]
+        public async Task 作成でしか書けない列は今の値と同じなら送らずに更新できる(bool shortId)
+        {
+            var o3 = _h.Mock.GetId("o3");
+            var line = _h.Mock.GetRows("OpportunityLineItem").Single(e => (string?)e["Name"] == "ハンディ端末");
+            var id = (string)line["Id"]!;
+            var result = await UpdateAsync("LineItem", id, e =>
+            {
+                e.Fields["Opportunity"] = new LinkFieldData { Value = shortId ? o3[..15] : o3 };
+                e.Fields["Quantity"] = new NumberFieldData { Value = 60m };
+            });
+            AssertSucceeded(result);
+            var body = Body(_h.WriteRequests.Single());
+            Assert.That(body.ContainsKey("OpportunityId"), Is.False);
+            Assert.That(body["Quantity"].GetDecimal(), Is.EqualTo(60m));
+            Assert.That(_h.Mock.GetRow("OpportunityLineItem", id)!["Quantity"], Is.EqualTo(60m));
+        }
+
+        [Test]
+        public async Task 作成でしか書けない列を違う値に変える更新は送らずにエラー()
+        {
+            var line = _h.Mock.GetRows("OpportunityLineItem").Single(e => (string?)e["Name"] == "ハンディ端末");
+            var id = (string)line["Id"]!;
+            var result = await UpdateAsync("LineItem", id, e =>
+            {
+                e.Fields["Opportunity"] = new LinkFieldData { Value = _h.Mock.GetId("o1") };
+                e.Fields["Quantity"] = new NumberFieldData { Value = 60m };
+            });
+            var error = FindSalesforceException(result.Exception);
+            Assert.That(error?.Kind, Is.EqualTo(SalesforceErrorKind.InvalidRequest), result.ExceptionMessage);
+            Assert.That(error!.Message, Does.Contain("OpportunityId"));
+            Assert.That(_h.WriteRequests, Is.Empty);
+            Assert.That(_h.Mock.GetRow("OpportunityLineItem", id)!["Quantity"], Is.EqualTo(50m));
+        }
+
         [Test]
         public async Task 無い行の更新は失敗()
         {

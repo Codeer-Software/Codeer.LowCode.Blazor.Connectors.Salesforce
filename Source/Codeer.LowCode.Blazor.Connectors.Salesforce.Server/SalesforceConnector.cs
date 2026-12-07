@@ -134,6 +134,8 @@ namespace Codeer.LowCode.Blazor.Connectors.Salesforce.Server
 
             var hasValues = false;
             SalesforceFiles.Changes? files = null;
+            //更新できない項目に入っていた値 (今の値と同じなら送らない。違えば下で例外)
+            var fixedValues = new List<(SalesforceColumnDefinition Column, object? Value)>();
             using var stream = new MemoryStream();
             using (var writer = new Utf8JsonWriter(stream))
             {
@@ -151,7 +153,11 @@ namespace Codeer.LowCode.Blazor.Connectors.Salesforce.Server
                     if (column.Name is LastModifiedDate or SystemModstamp) continue;
                     if (column.Name == SalesforceTableDefinition.IdColumn && value != null && Soql.KeyText(value) == id) continue;
                     if (!column.Updateable)
-                        throw new SalesforceException($"Field '{column.Name}' of Salesforce object '{definition.Name}' cannot be updated (formula, auto number, system field and so on).", SalesforceErrorKind.InvalidRequest);
+                    {
+                        //作成でしか書けない項目 (主従の親の参照など)・数式・自動採番など。本体は一覧の行の更新にも親の値を入れて送るので、今の値と同じなら書かずに通す
+                        fixedValues.Add((column, value));
+                        continue;
+                    }
                     writer.WritePropertyName(column.Name);
                     WriteValue(writer, column, value);
                     hasValues = true;
@@ -162,7 +168,7 @@ namespace Codeer.LowCode.Blazor.Connectors.Salesforce.Server
             //版・条件のある更新と、送る列の無い更新は、先に照会で行を確かめる (確かめてから書くまでの間の別の更新は、最終更新日時の版のときだけ Salesforce が見つける)
             DateTimeOffset? ifUnmodifiedSince = null;
             var version = command.ExpectedVersion;
-            if (version != null || command.Where != null || !hasValues)
+            if (version != null || command.Where != null || !hasValues || fixedValues.Count > 0)
             {
                 var versionColumn = version == null ? null : FindColumn(definition, version.ColumnName);
                 var isTimestamp = versionColumn is { Name: LastModifiedDate or SystemModstamp, Kind: SalesforceColumnKind.DateTime };
@@ -192,6 +198,7 @@ namespace Codeer.LowCode.Blazor.Connectors.Salesforce.Server
                     .Where(e => e != null && e.Kind == SalesforceColumnKind.DateTime).Select(e => e!).ToList();
                 var select = new List<string> { SalesforceTableDefinition.IdColumn };
                 if (isTimestamp) select.AddRange(stamps.Select(e => e.Name));
+                select.AddRange(fixedValues.Select(e => e.Column.Name).Where(e => !select.Contains(e, StringComparer.OrdinalIgnoreCase)).Distinct(StringComparer.OrdinalIgnoreCase));
                 var page = await _connection.QueryAsync("SELECT " + string.Join(", ", select) + " FROM " + definition.Name + Soql.WhereClause(filter));
                 if (page.Records.Count == 0) return new ConnectorUpdateResult { IsUpdated = false };
 
@@ -208,6 +215,12 @@ namespace Codeer.LowCode.Blazor.Connectors.Salesforce.Server
                     var latest = stamps.Select(Read).Where(e => e != null).Select(e => e!.Value).DefaultIfEmpty(current.Value).Max();
                     ifUnmodifiedSince = new DateTimeOffset(DateTime.SpecifyKind(latest, DateTimeKind.Utc));
                 }
+
+                foreach (var (column, value) in fixedValues)
+                {
+                    var current = page.Records[0].TryGetProperty(column.Name, out var element) ? Normalize(Soql.ConvertResult(column, element)) : null;
+                    if (!IsSameValue(column, current, value)) throw NotUpdateable(definition, column);
+                }
             }
 
             //送る列が無い更新は書かない (条件に合う行があることは上で確かめた)。行が無い (404)・読んだ後に更新されていた (412) は「書けなかった」
@@ -215,6 +228,21 @@ namespace Codeer.LowCode.Blazor.Connectors.Salesforce.Server
             //ファイルは行を書けた後に変える (失敗したら例外。行は書けている)
             if (files != null) await SalesforceFiles.ApplyAsync(_connection, definition.Name, id, files);
             return new ConnectorUpdateResult { IsUpdated = true };
+        }
+
+        static SalesforceException NotUpdateable(SalesforceTableDefinition definition, SalesforceColumnDefinition column)
+            => new($"Field '{column.Name}' of Salesforce object '{definition.Name}' cannot be updated (formula, auto number, system field, create-only field and so on).", SalesforceErrorKind.InvalidRequest);
+
+        //更新できない項目の今の値と書く値が同じか (列の種類に寄せて比べる。Id・参照は 15 桁と 18 桁を同じに、チェックボックスの空は false)
+        static bool IsSameValue(SalesforceColumnDefinition column, object? current, object? value)
+        {
+            if (column.Kind == SalesforceColumnKind.Boolean)
+            {
+                current ??= false;
+                value ??= false;
+            }
+            if (current == null || value == null) return current == null && value == null;
+            return column.TextComparer.Equals(Soql.Key(column, current), Soql.Key(column, value));
         }
 
         //ファイルの疑似の列 (書く値は SalesforceFiles が読み解く)

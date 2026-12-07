@@ -38,6 +38,8 @@ Source/
 ├── Salesforce.Mock/                                      # Salesforce の REST API のモック (ASP.NET Core・メモリ上のデータ・自前の SOQL の評価器)。パッケージにしない
 ├── Codeer.LowCode.Blazor.Connectors.Salesforce.Test/     # NUnit。HTTP の偽物 (Harness/FakeSalesforce) の単体テストと、モック + 本体の ModuleDataIO の結合テスト (Mock*Test)
 │                                                         # 結合テストは同じ操作を SQLite (Harness/SqliteMirror) で行って結果を突き合わせる (Harness/DifferentialFixture)。モックの切り替えは既定と Reversed の 2 通り
+├── Codeer.LowCode.Blazor.Connectors.Salesforce.DesignerTest/ # NUnit の GUI テスト。Example のデザイナを起動して Friendly で操作する (Tools > Salesforce のメタ情報を更新・表からのモジュール作成・デザインチェック)
+├── Codeer.LowCode.Blazor.Connectors.Salesforce.SeleniumTest/ # NUnit のブラウザテスト (ヘッドレス Chrome)。Example の Web アプリを別プロセスで起動して操作する (モックはテストのプロセスの中・実物の組織は Live)
 └── Example/                                              # サンプル (パッケージにしない)。動かし方は Docs/Example.md
     ├── LowCodeApp.Designer/         # コネクターを組み込んだデザイナ (WPF・net8)。結線の見本 (App.xaml.cs / DbAccessorFactory.cs)
     ├── LowCodeApp.Server/ LowCodeApp.Client/ LowCodeApp.Client.Shared/   # Web アプリ (net10)。NetSuite / FileMaker の Example (Starter の Cookie ホストを書き出したもの) と同じ
@@ -65,6 +67,54 @@ MSBUILDDISABLENODEREUSE=1 dotnet test Codeer.LowCode.Blazor.Connectors.Salesforc
 
 `.Designer` と `Example/LowCodeApp.Designer` は WPF なので dotnet CLI ではなく VS の MSBuild でビルドする
 (`"C:/Program Files/Microsoft Visual Studio/2022/Professional/MSBuild/Current/Bin/MSBuild.exe" <csproj> -restore -m:1 -v:m -p:UseSharedCompilation=false`)。
+
+### GUI テスト (DesignerTest)
+
+`DesignerTest` も WPF なので VS の MSBuild でビルドする (DesignerTest をビルドすると Example のデザイナも先にビルドされる)。
+テストの実行は別コマンドで `dotnet test --no-build`。
+
+```bash
+cd Source
+MSBUILDDISABLENODEREUSE=1 "C:/Program Files/Microsoft Visual Studio/18/Professional/MSBuild/Current/Bin/MSBuild.exe" Codeer.LowCode.Blazor.Connectors.Salesforce.DesignerTest/Codeer.LowCode.Blazor.Connectors.Salesforce.DesignerTest.csproj -restore -m:1 -v:m -p:UseSharedCompilation=false
+dotnet test Codeer.LowCode.Blazor.Connectors.Salesforce.DesignerTest/bin/Debug/net8.0-windows/Codeer.LowCode.Blazor.Connectors.Salesforce.DesignerTest.dll --no-build --filter "TestCategory!=SalesforceLive"
+```
+
+- 実行するとデザイナの画面が実際に立ち上がる (テストごとに起動して閉じる)。操作中はマウス・キーボードに触らない
+- CLB のライセンスを登録したマシンで動かす (起動時のライセンス確認を通る前提)
+- モックはテストのプロセスの中で Kestrel に立てる (127.0.0.1 の空きポート・テストの間だけ)。項目を足す・消すときは、データの JSON (mock-data.json) を差し替えて同じポートで立て直す
+- デザインのプロジェクトはテストごとの一時フォルダに `Example/Design` を写したもの (Example/Design そのものは変えない)。設定 `designer.settings.Development.json` はその写しに書き、テストの後にフォルダごと消す
+- デザイナのプロセスには環境変数 `ConnectionStrings__*` を渡さない (テストを動かす環境に実物の組織の接続文字列があっても、モックのテストは写しの設定ファイルの接続文字列だけでつなぐ)
+- 1 回の起動に上限 (120 秒) があり、超えるとそのテストが起動したデザイナだけを止める (プロセス名で一括に止めない)
+- WebView (Blazor) の中は WPF のラッパーで触れないので、表からのモジュール作成とデザインチェックは対象プロセスの中の API を直接呼ぶ
+  (作成は DB から取り込むときと同じ変換 `DbColumnFieldConverter.ConvertForModule` + デザイナの保存)。Id → Id のフィールド、`Files` → ファイルのフィールド、日時 → `SaveAsUtc` の日時のフィールドになることを確かめる
+- 更新したメタ情報のファイルは `Example/Design/ServerFiles/salesforce.Salesforce.metadata.json` と同じ内容になることを確かめる (モックの定義を変えたら、Example のファイルもメニューで更新し直す)
+- デザインチェックは Example の Salesforce のモジュールだけを見る (`AppUser` は SQLite で、一時の SQLite に表が無いので指摘が出る)
+- 接続文字列の誤りのテスト (`UpdateMetadata_WithInvalidConnectionString_*`): 誤りのあるデータソースは飛ばし、デザインチェックで知らせる (デザイナは落ちない)
+- 実物の組織 (`Live_*`・カテゴリ `SalesforceLive`) は `SALESFORCE_RUN_LIVE=1` のときだけ (無ければ Ignore。`ConnectionStrings__Salesforce` が無ければ設定不足で失敗)。
+  接続文字列 (`Objects` はテストが Account / Contact / Opportunity / OpportunityLineItem / Delivery__c / CLBTest__c / CLBWriteTest__c に決め直す) を一時フォルダの設定に書いてメタ情報を更新するだけで、データは書かない。
+  接続文字列・URL・鍵・秘密はテストの出力に出さない。手元で流すときは SeleniumTest と同じく、同じ PowerShell で環境変数を入れてから `dotnet test ... --no-build --filter "TestCategory=SalesforceLive"`
+
+### ブラウザのテスト (SeleniumTest)
+
+```bash
+cd Source
+MSBUILDDISABLENODEREUSE=1 dotnet build Codeer.LowCode.Blazor.Connectors.Salesforce.SeleniumTest -m:1
+dotnet test Codeer.LowCode.Blazor.Connectors.Salesforce.SeleniumTest --no-build
+```
+
+- ビルドすると Example の Server も同じ構成 (Debug / Release) でビルドされ、テストはその出力 (`bin/<構成>/net10.0`) を `dotnet` で起動する。CLB のライセンスを登録したマシンで動かす
+- モックはテストのプロセスの中で Kestrel に立てる (127.0.0.1 の空きポート)。一時フォルダに SQLite (`Example/Data/main.sql`) と App.zip (`Example/Design` から作る) を作り、設定は環境変数で Web アプリに渡す。
+  Salesforce の接続文字列 (`ConnectionStrings__Salesforce`) はいつも上書きして渡す (テストを動かす環境に実物の組織の接続文字列があっても、モックのシナリオは実物につながない)
+- 一覧・検索はモックの初期データ (mock-data.json) を前提にしている。保存の結果はモックのデータ (`MockSalesforce.GetRows` など) で確かめる。ページ送りはモックに行を足して確かめ、終わったら消す
+- 画面の変化は条件待ち (上限 30 秒 = `WebDriverManager.WaitTimeout`)。超えたらフリーズとして失敗にする。失敗するとスクリーンショット (出力の `TestResults`) とサーバーの出力が残る
+- モックのシナリオ (`Scenario`) は SetUpFixture (`ScenarioSetUp`) がモック・Web アプリ・Chrome を 1 つずつ立てる。取引先 (一覧・検索・ページ送り・詳細・作成 / 更新 / 削除・楽観ロック)・ファイル・商談 (親の項目での並び・商談品目の一覧の編集)・集計・フローの画面を操作する
+- ファイルのフィールドの文言は画面の言語で変わるので、ボタンと印はアイコン・クラス (`i.bi-x-circle`・`.badge.bg-info` / `.badge.bg-danger`) で探す
+- 実物の組織 (`Live/LiveAccountTest`・カテゴリ `SalesforceLive`) は `SALESFORCE_RUN_LIVE=1` のときだけ (無ければ Ignore。`ConnectionStrings__Salesforce` が無ければ設定不足で失敗)。
+  `Example/Design` を一時フォルダに写し、写しのメタ情報を実物の組織から作り直して (`SalesforceMetadataFile.UpdateAsync`。取り込むオブジェクトは接続文字列の `Objects` をテストが決め直す) から起動する。
+  取引先の画面 (既存の取引先 `CLB Files Test` のファイルのダウンロード・一時の取引先の作成 / 更新 / ファイルの追加と外す / 削除)・フロー `CountAccounts`・集計の画面を操作する。
+  既存の行は読むだけ。書くのは `CLB-RUN-<GUID>` の取引先とファイルだけで、失敗しても後始末 (コネクターで直接削除。ファイルは関連付けを外しても残るので `ContentDocument` ごと消す) する。
+  接続文字列・URL・鍵・秘密はテストの出力に出さない (サーバーの出力は伏せてから出す)。手元で流すときは同じ PowerShell で
+  `$env:ConnectionStrings__Salesforce = [Environment]::GetEnvironmentVariable('ConnectionStrings__Salesforce','User'); $env:SALESFORCE_RUN_LIVE='1'` としてから `dotnet test ... --no-build --filter "TestCategory=SalesforceLive"`
 
 ## 設計: 本体のコネクター (IDataSourceConnector) として載せる (REST API + SOQL)
 
@@ -149,7 +199,7 @@ GROUP BY の無い集計で行が 0 件のとき、0 行の応答と「件数 0 
 ### 書き込み
 
 - 作成: `POST sobjects/{表}`。createable でない列と null の値は送らない (Salesforce の既定値に任せる)。成功は 201 + 本文の `id` だけ。ほかの 2xx・Id を読めない応答は結果不明
-- 更新: `PATCH sobjects/{表}/{Id}` (204)。updateable でない列に値があれば InvalidRequest。`LastModifiedDate` / `SystemModstamp` は送らない。チェックボックスの null は false で送る。404 / 412 は「書けなかった」
+- 更新: `PATCH sobjects/{表}/{Id}` (204)。updateable でない列に値があれば、先の照会で今の値を読み、同じなら送らずに通す (本体は一覧の行の更新にも親への結び付き = 主従の親の参照の値を入れて送る)・違えば InvalidRequest。`LastModifiedDate` / `SystemModstamp` は送らない。チェックボックスの null は false で送る。404 / 412 は「書けなかった」
 - 削除: `DELETE sobjects/{表}/{Id}` (204)。無い行 (404) は何もしない
 - 更新・削除で「行が無い」として握るのは HTTP 404 のときだけ。404 以外の `NOT_FOUND` / `ENTITY_IS_DELETED` (400 など。参照先が削除済み、のような別の原因がありうる) は例外にして Salesforce の文言を出す
 - 版・条件のある更新と、送る列の無い更新は、先に照会で行を確かめる

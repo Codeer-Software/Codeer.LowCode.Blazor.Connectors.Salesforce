@@ -7,7 +7,9 @@
   </Folder>
   <Project Path="Codeer.LowCode.Blazor.Connectors.Salesforce/Codeer.LowCode.Blazor.Connectors.Salesforce.csproj" />
   <Project Path="Codeer.LowCode.Blazor.Connectors.Salesforce.Designer/Codeer.LowCode.Blazor.Connectors.Salesforce.Designer.csproj" />
+  <Project Path="Codeer.LowCode.Blazor.Connectors.Salesforce.DesignerTest/Codeer.LowCode.Blazor.Connectors.Salesforce.DesignerTest.csproj" />
   <Project Path="Codeer.LowCode.Blazor.Connectors.Salesforce.Server/Codeer.LowCode.Blazor.Connectors.Salesforce.Server.csproj" />
+  <Project Path="Codeer.LowCode.Blazor.Connectors.Salesforce.SeleniumTest/Codeer.LowCode.Blazor.Connectors.Salesforce.SeleniumTest.csproj" />
   <Project Path="Codeer.LowCode.Blazor.Connectors.Salesforce.Test/Codeer.LowCode.Blazor.Connectors.Salesforce.Test.csproj" />
   <Project Path="Salesforce.Mock/Salesforce.Mock.csproj" />
 </Solution>
