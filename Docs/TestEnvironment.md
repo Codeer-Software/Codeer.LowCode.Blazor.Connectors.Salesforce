@@ -37,15 +37,21 @@ SeleniumTest の 5 件 (この順に動きます):
 
 | プロジェクト | 件数 (2026-12-07) |
 |---|---|
-| `Codeer.LowCode.Blazor.Connectors.Salesforce.Test` | 652 (実物につなぐテストはありません) |
-| `SeleniumTest` のモックのシナリオ (`Scenario`) | 15 |
+| `Codeer.LowCode.Blazor.Connectors.Salesforce.Test` | 680 (実物につなぐテストはありません) |
+| `SeleniumTest` のモックのシナリオ (`Scenario`) | 19 |
 | `DesignerTest` のモックのテスト | 13 |
+
+Salesforce のアカウントでのログインのテスト (`Test` の `SalesforceLoginProviderTest`・`MockLoginTest` と、`SeleniumTest` の `Scenario/SalesforceLoginTest.cs`) もモックだけを相手にします。実物の組織でのログインの自動のテストはありません (実物では手で確かめました。下の「自動のテストではない確認」)。
+`SalesforceLoginTest` はモックを https で立てるので、ASP.NET Core の開発用証明書を信頼済みにしたマシンで動かします (`dotnet dev-certs https --trust`)。
 
 ### 自動のテストではない確認
 
 [RealOrg-TestResults.md](RealOrg-TestResults.md) の T1〜T9 は、前任者が素の REST とコネクターの公開の口で手で確かめたものです。そのための道具はリポジトリにありません。
 `CLBTest__c`・`CLBWriteTest__c` のデータ・フロー `CLB_Stamp` / `CLB_DateOut` / `CLB_Fail`・Apex `Greeting` / `CLBNoAccess`・価格表は、この確認とサンプル画面のためのものです
 (自動のテストが使うのは、`CLBTest__c`・`CLBWriteTest__c` の定義 (DesignerTest) とフロー `CountAccounts` (SeleniumTest) だけです)。同じ状態を作るため、手順ではまとめて入れます。
+
+同じファイルの「Salesforce のアカウントでのログイン」(2026-12-08) は、Example をデータはモックのまま・ログインだけ実物につないで起動し、ブラウザーで手でログインして確かめたものです。
+ログイン専用の外部クライアントアプリケーション (認可コードフロー・PKCE 必須・Web サーバーフローの秘密必須・クライアント資格情報フローはオフ・コールバック `https://localhost:7137/signin-salesforce`) を使いました。この手順の構築と起動の道具は、この文書とリポジトリにはありません。
 
 ## 2. 要るもの
 

@@ -13,6 +13,9 @@
 - 2,000 行を超える GROUP BY (`AggregateOverflowReturnsNotDone` / `SmallBatch`)。Developer Edition のデータ容量では作れないので、容量のある組織が要る
 - サンプル画面の取引先責任者・商談 (商談品目の一覧)・納品を実組織につないだ確認 (実物の商談品目は価格表エントリが要る = `Docs/Example.md` の「実物の Salesforce につなぐ」)
 - 応答を失った作成 (外部 ID での照合は下の「外部 ID での upsert」)・大きいファイル (JSON の Base64 の上限)
+- Salesforce のアカウントでのログイン (`SalesforceLoginProvider`。問 36) の残り: 方式 1 は 2026-12-08 に実組織で確かめた (`Docs/RealOrg-TestResults.md`。`user_id` は 18 桁・コードはクエリ)。
+  残りは方式 2 (Salesforce の `User` をユーザーにする)・クライアント資格情報フローと同じアプリに両方を持たせられるか・form_post・ログアウトの後に Salesforce のログインが残ること。
+  組織の側の準備 (ログイン用の外部クライアントアプリ) の依頼は `Docs/ChatGPT-Salesforce-Setup-3.md`
 
 取り消したトークンでの取り直しは、実物では区別できなかったが確かめない (401 での取り直しは偽の HTTP のテストで確かめている)。
 
@@ -27,12 +30,6 @@
 ## 3. 未実装
 
 第 1 版では作らないもの。作るときの要求の形は回答の節に実例がある。
-
-### Salesforce のアカウントでログインする (問 36)
-
-Salesforce を OpenID Connect の IdP にして、CLB の利用者本人がログインする。
-discovery は `https://<My Domain>/.well-known/openid-configuration`、ブラウザーを通る認可コードフロー。利用者の鍵は `(iss, sub)` (メール・ユーザー名は表示と照合用)。
-ホスト (Starter の外部ログイン) の結線で足りるか、クライアント資格情報フローのアプリと同じアプリで足りるかを先に決める。ログイン後のデータの読み書きは連携用のユーザーのまま。
 
 ### ファイル (Salesforce Files) の残り (問 37)
 

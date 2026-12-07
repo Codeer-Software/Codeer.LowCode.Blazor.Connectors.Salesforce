@@ -30,6 +30,7 @@
 		</PackageReference>
 		<!-- 参照パッケージが推移的に持ち込む脆弱な版を上書きする -->
 		<PackageReference Include="SQLitePCLRaw.bundle_e_sqlite3" Version="2.1.14" />
+		<PackageReference Include="System.Security.Cryptography.Pkcs" Version="10.0.14" />
 	</ItemGroup>
 
 	<ItemGroup>

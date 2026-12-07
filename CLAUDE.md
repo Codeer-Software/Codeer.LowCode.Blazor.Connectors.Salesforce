@@ -26,7 +26,7 @@ NuGet パッケージ `Codeer.LowCode.Blazor.Connectors.Salesforce.Server` / `Co
 ```
 Source/
 ├── Codeer.LowCode.Blazor.Connectors.Salesforce.slnx
-├── Codeer.LowCode.Blazor.Connectors.Salesforce.Server/   # サーバー側ライブラリ (WPF・ASP.NET に依存しない)
+├── Codeer.LowCode.Blazor.Connectors.Salesforce.Server/   # サーバー側ライブラリ (WPF に依存しない。ログインのために Extras.Server を参照するので ASP.NET Core に依存する)
 │   ├── SalesforceConnector.cs           # 本体の IDataSourceConnector / IDataSourceProcedureConnector の実装 (公開の入口)。表の定義・読み出し・集計・作成・更新・削除・フロー / Apex の実行 (CallProcedureAsync)。ファイルの列 (Files) の読み書きもここで差し込む
 │   ├── SalesforceConnection.cs          # 接続 1 つ: トークン・送信 (再試行・エラーの分類)・メタ情報の読み出し (versions / sobjects / describe)・照会・行の作成 / 更新 / 削除・アクションの実行 (InvokeActionAsync)
 │   ├── SalesforceConnectionSettings.cs  # ConnectionString "Provider=Salesforce;..." の読み取り
@@ -36,6 +36,7 @@ Source/
 │   ├── Soql.cs                          # 計画と条件の構文木 (FilterNode)・WHERE / ORDER BY の書き出し・リテラル・値の読み取り
 │   ├── SoqlExecutor.cs                  # 計画の実行 (値を集める条件の読み替え・照会の分割・メモリでの並び / 結合 / 集計・OFFSET 2,000 より先のページ)
 │   ├── SalesforceFiles.cs               # ファイル (Salesforce Files): 列 Files の値の読み書き (関連付けの照会・追加・外す) と、ダウンロード (GetFileAsync = 公開の入口。権限つきで行を読んでから中身を取る) / SalesforceFile.cs = その戻り値
+│   ├── SalesforceLoginProvider.cs       # Salesforce のアカウントでアプリにログインする (Extras の OidcLoginProvider の派生 + SalesforceLoginSettings)。下の「Salesforce のアカウントでのログイン」
 │   └── SalesforceException.cs           # SalesforceErrorKind (NotSupported / Authentication / NotFound / InvalidRequest / ServiceUnavailable / WriteResultUnknown / LimitExceeded / Unknown)
 ├── Codeer.LowCode.Blazor.Connectors.Salesforce/          # クライアント用 (Razor クラスライブラリ)。ファイルのフィールド (SalesforceFilesFieldDesign / Data / SalesforceFilesField / Component) と SalesforceFieldsInitializer
 ├── Codeer.LowCode.Blazor.Connectors.Salesforce.Designer/ # デザイナ用 (WPF)。SpecDocs の登録・メタ情報の更新メニュー・デザイナ用のコネクター
@@ -44,6 +45,7 @@ Source/
 │   │                                    # メタ情報のファイルが無い (表が 1 つも読めない) データソースを使っていれば「メタ情報を更新してください」を 1 件。プロジェクトを開いていなければ CreateConnectors は空
 │   └── SpecDocs/Salesforce.md           # AI が Salesforce のモジュールを設計するための仕様 (デザイン側のことだけを書く)
 ├── Salesforce.Mock/                                      # Salesforce の REST API のモック (ASP.NET Core・メモリ上のデータ・自前の SOQL の評価器)。パッケージにしない
+│                                                         # MockOidc.cs = ログインの OpenID Connect のプロバイダの代わり (discovery・authorize・token の authorization_code・userinfo・/id/keys)
 ├── Codeer.LowCode.Blazor.Connectors.Salesforce.Test/     # NUnit。HTTP の偽物 (Harness/FakeSalesforce) の単体テストと、モック + 本体の ModuleDataIO の結合テスト (Mock*Test)
 │                                                         # 結合テストは同じ操作を SQLite (Harness/SqliteMirror) で行って結果を突き合わせる (Harness/DifferentialFixture)。モックの切り替えは既定と Reversed の 2 通り
 ├── Codeer.LowCode.Blazor.Connectors.Salesforce.DesignerTest/ # NUnit の GUI テスト。Example のデザイナを起動して Friendly で操作する (Tools > Salesforce のメタ情報を更新・表からのモジュール作成・デザインチェック)
@@ -53,11 +55,13 @@ Source/
     ├── LowCodeApp.Server/ LowCodeApp.Client/ LowCodeApp.Client.Shared/   # Web アプリ (net10)。NetSuite / FileMaker の Example (Starter の Cookie ホストを書き出したもの) と同じ
     │                                # テンプレートとの違い: DataService.cs の DbAccessor の Connectors に SalesforceConnector を渡す結線 (定義は SalesforceMetadataFile.FromDeployedDesign)・.Server の ProjectReference・
     │                                # appsettings (Main = SQLite / Salesforce)・ExceptionHandlerUtils の SalesforceException の文言 (本番だけ。種類ごとの日本語)・
-    │                                # ファイルのダウンロードの口 (Controllers/SalesforceFilesController.cs)・SalesforceFieldsInitializer.Initialize() (Server の Program.cs と Client.Shared の AppInfoService.cs)・Client.Shared の ProjectReference
+    │                                # ファイルのダウンロードの口 (Controllers/SalesforceFilesController.cs)・SalesforceFieldsInitializer.Initialize() (Server の Program.cs と Client.Shared の AppInfoService.cs)・Client.Shared の ProjectReference・
+    │                                # Salesforce のログイン (SystemConfig.SalesforceLogin・Extras/ExternalLoginTable.cs の 1 行・appsettings の空の SalesforceLogin)
     │                                # Salesforce の接続文字列は appsettings に書かない (環境変数 ConnectionStrings__Salesforce)
     ├── Design/                      # デザインのプロジェクト。Account (ファイルのフィールド) / Contact / Opportunity (楽観ロック・商談品目と納品の一覧) / OpportunityLineItem / Delivery (Delivery__c) (Salesforce)・
-    │                                # SalesByAccount (集計 = ModuleAggregator のクロス集計)・AccountCountFlow (フローの実行 = ExecuteSqlField のストアドプロシージャ)・AppUser (SQLite)・Enums (選択リストを写したもの)・ServerFiles/salesforce.Salesforce.metadata.json (モックの定義)
-    └── Data/main.sql                # ログインするユーザーの表と admin / admin
+    │                                # SalesByAccount (集計 = ModuleAggregator のクロス集計)・AccountCountFlow (フローの実行 = ExecuteSqlField のストアドプロシージャ)・SalesforceUser (User。読むだけ。ログインの方式 2 のユーザーモジュール)・
+    │                                # AppUser (SQLite。ExternalLoginName = SalesforceユーザーID)・Enums (選択リストを写したもの)・ServerFiles/salesforce.Salesforce.metadata.json (モックの定義)
+    └── Data/main.sql                # ログインするユーザーの表と admin / admin と taro.yamada (Salesforce のログイン専用。モックの yamada の Id)
 ```
 
 パッケージは 3 つ: サーバーは `.Server`、デザイナは `.Designer` (`.Server` とクライアント用に依存)、クライアント (Blazor) とサーバーに入れる `Codeer.LowCode.Blazor.Connectors.Salesforce` (ファイルのフィールド。使わないアプリには要らない)。
@@ -119,6 +123,8 @@ dotnet test Codeer.LowCode.Blazor.Connectors.Salesforce.SeleniumTest --no-build
 - 画面の変化は条件待ち (上限 30 秒 = `WebDriverManager.WaitTimeout`)。超えたらフリーズとして失敗にする。失敗するとスクリーンショット (出力の `TestResults`) とサーバーの出力が残る
 - モックのシナリオ (`Scenario`) は SetUpFixture (`ScenarioSetUp`) がモック・Web アプリ・Chrome を 1 つずつ立てる。取引先 (一覧・検索・ページ送り・詳細・作成 / 更新 / 削除・楽観ロック)・ファイル・商談 (親の項目での並び・商談品目の一覧の編集)・集計・フローの画面を操作する
 - ファイルのフィールドの文言は画面の言語で変わるので、ボタンと印はアイコン・クラス (`i.bi-x-circle`・`.badge.bg-info` / `.badge.bg-danger`) で探す
+- ログイン (`Scenario/SalesforceLoginTest`) は SetUpFixture を使わず、テストが自分でモックを https (`MockServer.StartAsync(https: true)`・`OidcUrl`) で立て、`SalesforceLogin__*` を渡して Web アプリを起動する。
+  ASP.NET Core の開発用証明書を信頼済みにしたマシンで動かす (`dotnet dev-certs https --trust`)。方式 2 は App.zip の `app.clprj` の `CurrentUserModuleDesignName` を `SalesforceUser` に書き換えて確かめる
 - 実物の組織 (`Live/LiveAccountTest`・カテゴリ `SalesforceLive`) は `SALESFORCE_RUN_LIVE=1` のときだけ (無ければ Ignore。`ConnectionStrings__Salesforce` が無ければ設定不足で失敗)。
   `Example/Design` を一時フォルダに写し、写しのメタ情報を実物の組織から作り直して (`SalesforceMetadataFile.UpdateAsync`。取り込むオブジェクトは接続文字列の `Objects` をテストが決め直す) から起動する。
   取引先の画面 (既存の取引先 `CLB Files Test` のファイルのダウンロード・一時の取引先の作成 / 更新 / ファイルの追加と外す / 削除)・フロー `CountAccounts`・集計の画面を操作する。
@@ -134,7 +140,8 @@ dotnet test Codeer.LowCode.Blazor.Connectors.Salesforce.SeleniumTest --no-build
 - 公開済み (2026-12-07): `.Server` 0.1.1・`.Designer` 0.1.0・クライアント用 0.1.0。製品の csproj が参照する本体は `Codeer.LowCode.Blazor` 1.3.79・`Codeer.LowCode.Blazor.Designer` 1.3.77
   (Example とテストは本体 1.3.80。集計の Enum の表示名の不具合が直った版)
 - 3 つの csproj は `GeneratePackageOnBuild`。VS 2026 (18) の MSBuild で Release の Rebuild をして作る。`.Designer` は `.Server` とクライアント用を ProjectReference で作り直すので、`.Designer` を最後にする
-- 変えたパッケージだけ版を上げる (変更の無いパッケージは上げない)。公開済みの版の番号で作り直さない。次の版は `.Server` 0.1.2・`.Designer` / クライアント用 0.1.1 から
+- 未公開 (ログインの追加): `.Server` 0.1.2 (Extras.Server 0.39.0 を参照)・`.Designer` 0.1.1 (SpecDocs だけ)。クライアント用は変更なし (0.1.0 のまま)
+- 変えたパッケージだけ版を上げる (変更の無いパッケージは上げない)。公開済みの版の番号で作り直さない。上の未公開の版は、公開するまではその番号のまま変更を足してよい
 - `PackageReleaseNotes` は英語で、その版の変更だけ (前の版の文は消す)。書く前に nuget.org の公開済みの版を確かめる
 - 本体の版を上げるときは、`.Server`・クライアント用・`.Designer` の参照をそろえる (`.Designer` は本体の Designer パッケージも)
 
@@ -283,6 +290,25 @@ GROUP BY の無い集計で行が 0 件のとき、0 行の応答と「件数 0 
   ダウンロードの URL は `api/salesforce/files/download?module&id&field&versionId` (`SalesforceFilesFieldDesign.DownloadUrl`)。保存の後 (読み直すまで) は、足したファイルは名前と大きさだけ (LinkId / VersionId が無いのでダウンロード・外すは読み直してから)
 - テスト: `SalesforceFilesTest` (偽の HTTP で読み書き・値の形) / `FilesFieldTest` (フィールド) / `MockFilesTest` (モックを相手に本体の `ModuleDataIO` から。既定と Reversed) / `MockMetadataUpdateTest` (`Files` の印)
 
+### Salesforce のアカウントでのログイン (SalesforceLoginProvider) (2026-12-07・未公開。方式 1 は 2026-12-08 に実物で確認)
+
+NetSuite 版の `NetSuiteLoginProvider` と同じ形。Extras.Server の `OidcLoginProvider` を継承し、ホストの外部ログインの対応表に 1 行足すだけで使う (Extras・本体は変えていない)。
+事実の出所は `Docs/05-Salesforce-Research-Answers.md` の 36 (discovery の場所・UserInfo の項目・ログインのキー)。
+2026-12-08 に Developer Edition の組織で方式 1 のログインを確かめた (`Docs/RealOrg-TestResults.md` の「Salesforce のアカウントでのログイン」):
+`user_id` は 18 桁で `sub` の末尾と一致・コードはクエリで返る・PKCE 必須の外部クライアントアプリケーションで通る・discovery に `response_modes_supported` は無く `end_session_endpoint` はある。
+画面の URL に出る Id は 15 桁なので、ユーザーの表の外部ログイン名の列には 18 桁の Id を入れる (README に記載)
+
+- 設定 `SalesforceLoginSettings{DisplayName, ClientId, ClientSecret, Url}` (`IsConfigured` = ClientId が空でない)。authority = `Url` (末尾の `/` を除く)、scope = `openid profile email`。コールバックは Extras が決める `/signin-salesforce` (名前の小文字)
+- **ユーザー名 (LoginName) = UserInfo の `user_id`。** `sub` (ID の URL) が `"/" + user_id` で終わらない・どちらかが無い・user_id に `/` があれば `InvalidClaims`。メール・`preferred_username` は突き合わせに使わない (変えられる)。Subject = `sub`、Email = `email`、DisplayName = `name`、Issuer = `iss`
+- **UserInfo は自分で読む。** ASP.NET Core の OpenID Connect は `OnTokenValidated` (Extras がここで `CreateIdentity` を呼んで主体を差し替える) を UserInfo の読み出しより前に呼ぶので、
+  `GetClaimsFromUserInfoEndpoint` では user_id が間に合わない (8.0 / 10.0 の `OpenIdConnectHandler` で確かめた)。そこで `GetClaimsFromUserInfoEndpoint = false` にし、
+  `Configure` で `OnTokenValidated` の前に UserInfo を Bearer で読む処理を挟む (Extras の `ChainEvents` はプロバイダのイベントを先に呼ぶ)。`ProtocolValidator.ValidateUserInfoResponse` で UserInfo の `sub` と ID トークンの `sub` の一致を確かめ、
+  `user_id`・`organization_id`・`preferred_username`・`email`・`name` を (無ければ) クレームに足す
+- `ResponseMode = Query` (実物でコードがクエリで返ることを確かめた。discovery に `response_modes_supported` が無く、form_post は試していない)
+- `HasIdpSignOutAsync` は false (アプリのログアウトだけ。Salesforce の end_session は確かめていない)
+- ログインした人とデータの読み書きは別 (読み書きはいつもデータソースの連携ユーザー)。方式 2 (ユーザーモジュール = `User`) は LoginAccountStore にコネクターを渡した `DbAccessor` を渡すだけで動く (Example の `DataService.DbAccess`)
+- テスト: `SalesforceLoginProviderTest` (クレームの判定・設定) / `MockLoginTest` (モックを相手に TestServer のアプリでログインの全体・断る側 (UserInfo の sub / user_id の食い違い・401・キャンセル。UserInfo の応答は DelegatingHandler で差し替える)・ID トークンの user_id が UserInfo で上書きされないこと (モックの `IdTokenIncludesUserId`)・LoginAccountStore で User を引く) / SeleniumTest の `SalesforceLoginTest` (方式 1・2)
+
 ### 接続 (SalesforceConnection)
 
 - トークンはクライアント資格情報フロー (`POST /services/oauth2/token`)。失敗はステータスによらず Authentication (通信の失敗だけ ServiceUnavailable)。秘密・トークンは例外に入れない
@@ -303,6 +329,7 @@ GROUP BY の無い集計で行が 0 件のとき、0 行の応答と「件数 0 
 コネクターが使う REST API (トークン・版の一覧・sobjects・composite/batch の describe・query と続き・sObject の作成 / 更新 / 削除・アクションの実行・ファイルの版の作成と中身) を、メモリ上のデータと自前の SOQL の評価器で動かす。
 ファイルは `ContentDocument` / `ContentVersion` / `ContentDocumentLink` をデータのファイルのオブジェクトとして持ち、`ContentDocumentLink` の照会は LinkedEntityId / ContentDocumentId の = / IN が無ければ 400 `MALFORMED_QUERY` (実物の制約)。
 アクションは決まった名前の動作だけ (`flow/Echo`・`flow/Stamp`・`flow/CountAccounts`・`flow/Fail`・`apex/Greeting`)。
+ログインの OpenID Connect は公開の資料の形 (RS256・`sub` = `<issuer>/id/<組織の Id>/<ユーザーの Id>`・ID トークンに `user_id` を入れず UserInfo に入れる・PKCE 必須・クライアントの中身は確かめない)。https が要る (開発用証明書)。
 コネクターが出さない約束の形は 400 `MALFORMED_QUERY` で拒否する (通ってしまうと実物で落ちる形に気付けない)。答える口・受け付ける形・実物と違う点・モックが決めたエラーは `Docs/SalesforceMock.md`。
 
 資料から実物の挙動が決まらないものは切り替え (`SalesforceMockOptions`) にしてある。既定は資料からいちばんありそうな側、`Reversed` は全部逆 (1 回の応答の行数は 5):
@@ -327,6 +354,7 @@ GROUP BY の無い集計で行が 0 件のとき、0 行の応答と「件数 0 
 
 - **`DataSourceType` は `Connector`。** Salesforce かどうかは接続文字列の `Provider=Salesforce` で見分ける
 - **連携用の実行ユーザー 1 人 (クライアント資格情報フロー) でつなぐ。** 利用者ごとの認可は CLB (モジュールの権限) が担保する。利用者本人の権限での読み書きはしない
+  (Salesforce のアカウントでのログインを使っても、読み書きは連携ユーザーのまま)
 - **分からない挙動に頼らない。** 実物の挙動が資料から決まらないもの (否定と空・反結合と空・親の無い行の並び・応答の形の揺れ・`If-Unmodified-Since` と比べる列など) は、
   どちらの挙動でも同じ結果になる要求を出す。モックはその挙動を切り替えにし、結合テストは既定と `Reversed` の 2 通りで同じ期待値を流す。新しく頼る挙動が出たら、切り替えを足して両側で通す
 - **表の定義はデザインのサーバー専用ファイルから読む。** 実行時に describe を取りに行かない (要求数の上限と、デザインと定義の食い違いを避ける)
@@ -372,6 +400,7 @@ Developer Edition の組織 1 つ (API 68.0・連携ユーザーは Salesforce I
 - 取り消したトークンでの取り直し (画面からセッションを取り消しても照会は失敗しなかったが、取り直したのか取り消しが効かなかったのかは分けられていない。確かめる予定はない)
 - 応答を失った作成 (外部 ID での照合は TODO)・大きいファイル (JSON の Base64 の上限)
 - サンプル画面 (Example) のうち、取引先責任者・商談・納品を実組織につないだ確認 (取引先・フロー・集計の画面は SeleniumTest の実物のテストで確かめた)
+- Salesforce のアカウントでのログインのうち、方式 2 (Salesforce の `User` をユーザーにする)・同じアプリにクライアント資格情報フローと両方を持たせられるか・form_post・ログアウトの後に Salesforce のログインが残ること (方式 1 は 2026-12-08 に確かめた)
 
 ## 実物と違いうる点
 

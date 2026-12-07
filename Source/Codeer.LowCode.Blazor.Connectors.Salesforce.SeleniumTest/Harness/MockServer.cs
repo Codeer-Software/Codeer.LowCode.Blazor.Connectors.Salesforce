@@ -9,6 +9,8 @@ namespace Codeer.LowCode.Blazor.Connectors.Salesforce.SeleniumTest.Harness
     /// <summary>
     /// Salesforce (REST API) のモックを Kestrel で 127.0.0.1 の空きポートに立てる (Web アプリは別プロセスなので実ポートで待ち受ける)。
     /// データはテストのプロセスの中 (Mock) にあり、テストは画面の操作の結果をここで確かめる。
+    /// Salesforce のアカウントでのログイン (OpenID Connect) を試すときは https でも待ち受ける (ASP.NET Core の OpenID Connect はメタデータを https でしか読まない)。
+    /// https は ASP.NET Core の開発用証明書 (dotnet dev-certs https --trust) を使う。
     /// </summary>
     public sealed class MockServer : IAsyncDisposable
     {
@@ -16,26 +18,30 @@ namespace Codeer.LowCode.Blazor.Connectors.Salesforce.SeleniumTest.Harness
 
         public MockSalesforce Mock { get; }
         public string ServiceUrl { get; }
+        /// <summary>ログイン (OpenID Connect) の Url (https で立てたときだけ。それ以外は空)。</summary>
+        public string OidcUrl { get; }
 
-        MockServer(WebApplication app, MockSalesforce mock, string serviceUrl)
+        MockServer(WebApplication app, MockSalesforce mock, string serviceUrl, string oidcUrl)
         {
             _app = app;
             Mock = mock;
             ServiceUrl = serviceUrl;
+            OidcUrl = oidcUrl;
         }
 
-        /// <summary>付いている mock-data.json の初期データで起動する。</summary>
-        public static async Task<MockServer> StartAsync()
+        /// <summary>付いている mock-data.json の初期データで起動する。https = ログイン (OpenID Connect) 用に https://localhost でも待ち受ける。</summary>
+        public static async Task<MockServer> StartAsync(bool https = false)
         {
             var mock = MockSalesforce.FromFile(Path.Combine(AppContext.BaseDirectory, "mock-data.json"));
             var serviceUrl = $"http://127.0.0.1:{FreePort.Get()}";
+            var oidcUrl = https ? $"https://localhost:{FreePort.Get()}" : string.Empty;
             var builder = WebApplication.CreateBuilder(new WebApplicationOptions { EnvironmentName = "Testing" });
-            builder.WebHost.UseUrls(serviceUrl);
+            builder.WebHost.UseUrls(https ? new[] { serviceUrl, oidcUrl } : new[] { serviceUrl });
             builder.Logging.ClearProviders();
             var app = builder.Build();
             app.MapMockSalesforce(mock);
             await app.StartAsync();
-            return new MockServer(app, mock, serviceUrl);
+            return new MockServer(app, mock, serviceUrl, oidcUrl);
         }
 
         /// <summary>

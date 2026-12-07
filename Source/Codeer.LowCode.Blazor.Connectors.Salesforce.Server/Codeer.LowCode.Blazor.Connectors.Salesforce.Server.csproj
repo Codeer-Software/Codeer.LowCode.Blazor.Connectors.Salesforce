@@ -5,10 +5,10 @@
 		<ImplicitUsings>enable</ImplicitUsings>
 		<Nullable>enable</Nullable>
 		<GeneratePackageOnBuild>True</GeneratePackageOnBuild>
-		<Version>0.1.1</Version>
+		<Version>0.1.2</Version>
 		<Authors>Codeer</Authors>
 		<Company>Codeer</Company>
-		<Description>Salesforce connector for Codeer.LowCode.Blazor. Binds modules to standard and custom objects of a Salesforce org as a data source (list, search, aggregate, create, update and delete through the Salesforce REST API and SOQL with the OAuth 2.0 client credentials flow).</Description>
+		<Description>Salesforce connector for Codeer.LowCode.Blazor. Binds modules to standard and custom objects of a Salesforce org as a data source (list, search, aggregate, create, update and delete through the Salesforce REST API and SOQL with the OAuth 2.0 client credentials flow), and sign-in to the app with Salesforce accounts (OpenID Connect).</Description>
 		<PackageProjectUrl>https://github.com/Codeer-Software/Codeer.LowCode.Blazor.Connectors.Salesforce</PackageProjectUrl>
 		<RepositoryUrl>https://github.com/Codeer-Software/Codeer.LowCode.Blazor.Connectors.Salesforce</RepositoryUrl>
 		<RepositoryType>git</RepositoryType>
@@ -16,7 +16,7 @@
 		<PackageLicenseExpression>MIT</PackageLicenseExpression>
 		<PackageRequireLicenseAcceptance>True</PackageRequireLicenseAcceptance>
 		<PackageReadmeFile>README.md</PackageReadmeFile>
-		<PackageReleaseNotes>Fixed: saving a changed child row failed when the row carried the unchanged value of a create-only field (such as the opportunity of an opportunity line item).</PackageReleaseNotes>
+		<PackageReleaseNotes>Added: sign-in with Salesforce accounts (SalesforceLoginProvider).</PackageReleaseNotes>
 		<PackageId>Codeer.LowCode.Blazor.Connectors.Salesforce.Server</PackageId>
 	</PropertyGroup>
 
@@ -29,6 +29,8 @@
 
 	<ItemGroup>
 		<PackageReference Include="Codeer.LowCode.Blazor" Version="1.3.79" />
+		<!-- Salesforce のアカウントでのログイン (SalesforceLoginProvider) が外部ログインの口 (IExternalLoginProvider) を実装するため。版は Example の Server と同じ -->
+		<PackageReference Include="Codeer.LowCode.Blazor.Extras.Server" Version="0.39.0" />
 	</ItemGroup>
 
 	<ItemGroup>

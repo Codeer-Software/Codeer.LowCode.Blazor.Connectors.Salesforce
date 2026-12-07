@@ -41,6 +41,9 @@ namespace Salesforce.Mock
 
             app.Map("/services", Handle);
             app.Map("/services/{**path}", Handle);
+            //OpenID Connect (アプリのログイン) の discovery と署名の鍵
+            app.Map("/.well-known/openid-configuration", Handle);
+            app.Map("/id/keys", Handle);
             return app;
         }
 

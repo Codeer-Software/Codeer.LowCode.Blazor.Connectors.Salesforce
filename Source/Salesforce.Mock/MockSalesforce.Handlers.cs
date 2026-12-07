@@ -67,6 +67,12 @@ namespace Salesforce.Mock
         MockResponse Route(MockRequest request)
         {
             var segments = request.Path.Split('/', StringSplitOptions.RemoveEmptyEntries);
+            //OpenID Connect (アプリのログイン。MockOidc.cs)
+            if (segments is [".well-known", "openid-configuration"])
+                return request.Method == "GET" ? OpenIdConfiguration(request.BaseUrl) : MethodNotAllowed(request.Method, "GET");
+            if (segments is ["id", "keys"]) return request.Method == "GET" ? SigningKeys() : MethodNotAllowed(request.Method, "GET");
+            if (segments is ["services", "oauth2", "authorize"]) return Authorize(request);
+            if (segments is ["services", "oauth2", "userinfo"]) return UserInfo(request);
             if (segments.Length < 2 || segments[0] != "services") throw MockApiException.NotFound();
             if (segments is [_, "oauth2", "token"])
             {
@@ -152,12 +158,13 @@ namespace Salesforce.Mock
                 return OAuthError("invalid_request", "content type must be application/x-www-form-urlencoded");
             var form = QueryHelpers.ParseQuery(request.Body ?? string.Empty);
             string? Get(string name) => form.TryGetValue(name, out var v) ? v.ToString() : null;
+            if (Get("grant_type") == "authorization_code") return AuthorizationCodeToken(request, form.ToDictionary(e => e.Key, e => e.Value.ToString()));
             if (Get("grant_type") != "client_credentials") return OAuthError("unsupported_grant_type", "grant type not supported");
             if (Get("client_id") != ClientId) return OAuthError("invalid_client_id", "client identifier invalid");
             if (Get("client_secret") != ClientSecret) return OAuthError("invalid_client", "invalid client credentials");
 
             var serial = ++_tokenSerial;
-            var token = $"00DMOCK000000000001!mock.{serial.ToString(CultureInfo.InvariantCulture)}.{Convert.ToHexString(RandomNumberGenerator.GetBytes(16))}";
+            var token = $"{OrganizationId}!mock.{serial.ToString(CultureInfo.InvariantCulture)}.{Convert.ToHexString(RandomNumberGenerator.GetBytes(16))}";
             _tokens.Add(token);
             TokenIssuedCount++;
             var instance = InstanceUrl ?? request.BaseUrl;
@@ -167,7 +174,7 @@ namespace Salesforce.Mock
                 w.WriteStartObject();
                 w.WriteString("access_token", token);
                 if (instance.Length > 0) w.WriteString("instance_url", instance);
-                w.WriteString("id", $"{(instance.Length > 0 ? instance : request.BaseUrl)}/id/00DMOCK000000000001/{RunAsUserId ?? "005000000000000AAA"}");
+                w.WriteString("id", $"{(instance.Length > 0 ? instance : request.BaseUrl)}/id/{OrganizationId}/{RunAsUserId ?? "005000000000000AAA"}");
                 w.WriteString("token_type", "Bearer");
                 w.WriteString("scope", "api");
                 w.WriteString("issued_at", issuedAt.ToString(CultureInfo.InvariantCulture));

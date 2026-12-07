@@ -6,7 +6,7 @@
 		<UseWPF>true</UseWPF>
 		<ImplicitUsings>enable</ImplicitUsings>
 		<GeneratePackageOnBuild>True</GeneratePackageOnBuild>
-		<Version>0.1.0</Version>
+		<Version>0.1.1</Version>
 		<Authors>Codeer</Authors>
 		<Company>Codeer</Company>
 		<Description>Designer support for Codeer.LowCode.Blazor.Connectors.Salesforce.Server. Adds a menu to update the Salesforce metadata (object and field definitions) of the design project and registers the specification document that AI assistants read when designing modules bound to Salesforce objects.</Description>
@@ -17,7 +17,7 @@
 		<PackageLicenseExpression>MIT</PackageLicenseExpression>
 		<PackageRequireLicenseAcceptance>True</PackageRequireLicenseAcceptance>
 		<PackageReadmeFile>README.md</PackageReadmeFile>
-		<PackageReleaseNotes>Initial release.</PackageReleaseNotes>
+		<PackageReleaseNotes>Added to the specification document: Salesforce users as the user module (sign-in with Salesforce accounts).</PackageReleaseNotes>
 		<PackageId>Codeer.LowCode.Blazor.Connectors.Salesforce.Designer</PackageId>
 	</PropertyGroup>
 

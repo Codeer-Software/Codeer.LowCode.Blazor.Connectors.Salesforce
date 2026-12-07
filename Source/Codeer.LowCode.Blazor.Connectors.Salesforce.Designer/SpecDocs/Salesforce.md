@@ -136,6 +136,26 @@ DB の親子と同じ作り。子のオブジェクトに親を指す参照の�
 
 論理削除 (`LogicalDelete`) は使わない。Salesforce の削除はごみ箱へ移す削除で、削除した行は読み出しに出てこない。
 
+### ユーザーモジュールを Salesforce のユーザーにする
+
+「Salesforce のアカウントでログインして、その Salesforce のユーザーをそのままアプリのユーザーにしたい」と言われたらこれ (ログインそのものはアプリの外部ログインの設定で、デザインには書かない)。
+Salesforce の `User` のモジュールを作り、プロジェクトの `CurrentUserModuleDesignName` にする。メタ情報に `User` が要る。
+
+| フィールド | 書く値 |
+|---|---|
+| Id (IdField) | `DbColumn: "Id"` |
+| 表示名 (TextField) | `DbColumn: "Name"` |
+| メール (TextField) | `DbColumn: "Email"` |
+| ログインアカウントの契約 (LoginAccountContractFieldDesign) | `LoginName` = メールのフィールド、`ExternalLoginName` = Id のフィールド、`DisplayName` = 表示名のフィールド。パスワード・有効フラグ・セッションの印のフィールドは選ばない |
+
+- Salesforce のログインで突き合わせるのはユーザーの Id (18 桁)。`ExternalLoginName` にメールやユーザー名のフィールドを選ばない
+- `CanCreate` / `CanUpdate` / `CanDelete` は false (ユーザーの登録・無効化は Salesforce でする)
+- Salesforce でユーザーを無効にしても、すでにログインしている人はアプリのログインの有効期間 (Cookie) が切れるまで使える。止まるのは次に Salesforce のログインを通るとき。
+  早く止めたいならホストの Cookie の有効期間を短くする (デザインでは決められない)
+- パスワードのログインはできない (管理者も含めて Salesforce でログインする)
+- DbColumnSessionStamp (セッションの失効) は置かない (ログインの仕組みはコネクターのデータソースでは行の読み出しだけに対応し、契約で選ぶと例外になる)
+- ユーザーの表を DB に置いたまま Salesforce でログインさせるだけなら、この形にしない (DB のユーザーモジュールに Salesforce のユーザーの Id を入れる TextField を足し、契約の `ExternalLoginName` に選ぶ。入れる Id は 18 桁。Salesforce の画面の URL に出る 15 桁の Id では一致しない)
+
 ## 検索・並び
 
 使えるもの: 比較 (等しい・等しくない・大小)・部分一致 (文字の項目)・空欄・候補の中のどれか (In。複数選択リストを除く)・and / or / not・日付や数値の範囲・並び・ページング・件数。

@@ -24,12 +24,17 @@
       "TypeFullName": "Codeer.LowCode.Blazor.Repository.Design.TextFieldDesign"
     },
     {
+      "DbColumn": "salesforce_user_id",
+      "Name": "SalesforceユーザーID",
+      "TypeFullName": "Codeer.LowCode.Blazor.Repository.Design.TextFieldDesign"
+    },
+    {
       "Name": "パスワード",
       "TypeFullName": "Codeer.LowCode.Blazor.Repository.Design.PasswordFieldDesign"
     },
     {
       "LoginName": "ユーザー識別名",
-      "ExternalLoginName": "メール",
+      "ExternalLoginName": "SalesforceユーザーID",
       "DisplayName": "表示名",
       "PasswordField": "パスワード",
       "DbColumnPasswordHash": "hash",
@@ -67,6 +72,12 @@
       "Text": "",
       "RelativeField": "メール",
       "Name": "メールLabel",
+      "TypeFullName": "Codeer.LowCode.Blazor.Repository.Design.LabelFieldDesign"
+    },
+    {
+      "Text": "",
+      "RelativeField": "SalesforceユーザーID",
+      "Name": "SalesforceユーザーIDLabel",
       "TypeFullName": "Codeer.LowCode.Blazor.Repository.Design.LabelFieldDesign"
     },
     {
@@ -178,6 +189,26 @@
             "Columns": [
               {
                 "Layout": {
+                  "FieldName": "SalesforceユーザーIDLabel",
+                  "Name": "",
+                  "TypeFullName": "Codeer.LowCode.Blazor.Repository.Design.FieldLayoutDesign"
+                },
+                "Width": 154,
+                "VerticalAlignment": "Middle"
+              },
+              {
+                "Layout": {
+                  "FieldName": "SalesforceユーザーID",
+                  "Name": "",
+                  "TypeFullName": "Codeer.LowCode.Blazor.Repository.Design.FieldLayoutDesign"
+                }
+              }
+            ]
+          },
+          {
+            "Columns": [
+              {
+                "Layout": {
                   "FieldName": "パスワードLabel",
                   "Name": "",
                   "TypeFullName": "Codeer.LowCode.Blazor.Repository.Design.FieldLayoutDesign"
@@ -234,6 +265,9 @@
           },
           {
             "FieldName": "メール"
+          },
+          {
+            "FieldName": "SalesforceユーザーID"
           }
         ]
       ]

@@ -8,6 +8,7 @@ Salesforce の組織が無くても、コネクターを組み込んだアプリ
 - 集計 (GROUP BY・COUNT / SUM / AVG / MIN / MAX・HAVING・DAY_ONLY / HOUR_IN_DAY)
 - 新規・更新・空にする・削除と、そのときのエラー (必須・一意・選択リスト・長さ・範囲・参照先・書けない項目・楽観ロック・行ロック)
 - トークンの失効・API の要求数の上限・503・切断などの障害
+- Salesforce のアカウントでのアプリのログイン (OpenID Connect のプロバイダの代わり)
 
 データはモックのプロセスの中 (メモリ) だけにあります。止めると、最初のデータに戻ります。
 
@@ -21,7 +22,7 @@ Salesforce の組織が無くても、コネクターを組み込んだアプリ
 dotnet run --project Source/Salesforce.Mock
 ```
 
-`http://localhost:5083` で待ち受けます。設定を変えるとき:
+`http://localhost:5083` で待ち受けます。アプリのログインを試すときは https でも待ち受けます (下の「Salesforce のアカウントでログインする」)。設定を変えるとき:
 
 ```
 dotnet run --project Source/Salesforce.Mock -- --urls http://localhost:5090 --data C:\work\my-mock-data.json --client-id demo --client-secret demo-secret
@@ -29,7 +30,7 @@ dotnet run --project Source/Salesforce.Mock -- --urls http://localhost:5090 --da
 
 | 引数 | 内容 |
 |---|---|
-| `--urls` | 待ち受ける URL (`;` 区切りで複数)。既定 `http://localhost:5083` |
+| `--urls` | 待ち受ける URL (`;` 区切りで複数)。既定 `http://localhost:5083`。`dotnet run` を起動の設定なしで (`--no-launch-profile`) 実行し、ASP.NET Core の開発用証明書があるときは `https://localhost:5084` でも待ち受けます |
 | `--data` | オブジェクトの定義と初期データのファイル。既定はモックに付いている `mock-data.json` (架空のサンプル) |
 | `--client-id` / `--client-secret` | クライアント資格情報。既定はデータのファイルの `clientId` / `clientSecret` (付属のものは `mock-client-id` / `mock-client-secret`) |
 | `--batch-size` | 1 回の応答で返す行数 (既定 2000)。小さくするとページングを手で試せます |
@@ -54,6 +55,33 @@ dotnet run --project Source/Salesforce.Mock -- --urls http://localhost:5090 --da
 - トークンの応答の `instance_url` は、要求の来たホスト (`http://localhost:5083` など) です
 - 実物は https だけです。http はこのマシン自身のモックを試すためのものです
 
+## Salesforce のアカウントでログインする (OpenID Connect)
+
+モックは Salesforce の OpenID Connect のプロバイダの代わりもします。アプリの Salesforce のログイン (`SalesforceLogin`) の `Url` をモックの https の URL にすると、
+ログイン画面の「Salesforce」のボタンからモックのログイン画面に移り、ユーザーを選んでログインできます。設定の書き方は [README](../README.md) の「Salesforce のアカウントでログインする」と同じです。
+
+```
+dotnet run --project Source/Salesforce.Mock -- --urls "http://localhost:5083;https://localhost:5084"
+```
+
+```json
+{
+  "SalesforceLogin": {
+    "ClientId": "mock-client",
+    "ClientSecret": "mock-secret",
+    "Url": "https://localhost:5084"
+  }
+}
+```
+
+- **https が要ります。** ASP.NET Core の OpenID Connect は、プロバイダの設定 (discovery) を https でしか読みません。開発用証明書を信頼済みにしてから (`dotnet dev-certs https --trust`) モックを起動してください (コンソールにログインの Url とログインできるユーザーが出ます)
+- `ClientId`・`ClientSecret` は空でなければ何でもかまいません (ログインではモックは確かめません。データソースの接続のクライアント資格情報とは別です)
+- ログイン画面に出るのは、データのファイルの `User` の行のうち、メール (`Email`) があり、無効 (`IsActive` が false) でないユーザーです (付属のデータでは 山田 太郎・佐藤 花子・連携ユーザー)。キャンセルすると `access_denied` で戻ります
+- 認可コード + PKCE (S256) だけを受け付けます。scope は `openid` が必須で、ほかに使えるのは `profile` と `email` だけです
+- ID トークンは RS256 で署名します (鍵はモックを起動するたびに作り直す使い捨て。公開の鍵は `/id/keys`)。中身は `iss` (モックの URL)・`sub` (`<モックの URL>/id/<組織の Id>/<ユーザーの Id>`。組織の Id は `00DMOCK000000000001` 固定)・`aud`・`iat`・`exp`・`nonce`・`at_hash` です。`user_id` や名前・メールは入りません (テストからは `IdTokenIncludesUserId` で `user_id` を入れられます)
+- UserInfo は `sub`・`user_id`・`organization_id`・`preferred_username`・`name`・`email`・`email_verified` を返します。モックの User にはユーザー名の項目が無いので、`preferred_username` はメールです。`email_verified` は `true` 固定です
+- 認可コードは 1 回だけ・5 分で切れます。`redirect_uri`・クライアント ID は認可の要求と同じでないと通りません。ログインで出したアクセストークンは UserInfo にだけ使えます (REST API には使えません)
+
 ## テストから使う
 
 モックは `MockSalesforce` クラスで、HTTP の口とは別に、テストが直接触るメンバーを持っています (テスト用の HTTP の口はありません)。
@@ -76,13 +104,15 @@ var http = app.GetTestClient();   // BaseAddress は http://localhost/。instanc
 | メンバー | 内容 |
 |---|---|
 | `FromFile(path)` / `FromJson(json)` / `FromObject(obj)` | データのファイル (の中身) から作る。誤りは `InvalidDataException` |
-| `MapMockSalesforce(app, mock)` | `/services` と `/services/{**path}` に結び付ける (拡張メソッド) |
+| `MapMockSalesforce(app, mock)` | `/services` と `/services/{**path}`・`/.well-known/openid-configuration`・`/id/keys` に結び付ける (拡張メソッド) |
 | `HandleAsync(MockRequest, CancellationToken)` | ASP.NET を通さずに 1 要求を処理する |
 | `Options` | 下の切り替え (`SalesforceMockOptions`)。いつ書き換えてもよい |
 | `ApiVersion` / `ClientId` / `ClientSecret` | 既定はデータのファイルの値 (`DefaultClientId` = `mock-client-id`・`DefaultClientSecret` = `mock-client-secret`) |
 | `InstanceUrl` | トークンの応答の `instance_url`。null = 要求のホスト・`""` = 項目ごと省く |
 | `Clock` | 今の時刻 (UTC) を返す関数。作成・更新の日時に使う |
 | `RunAsUserId` / `Objects` / `GetObject(name)` | 実行ユーザーの Id・オブジェクトの定義 |
+| `GetLoginUsers()` / `OrganizationId` | ログイン画面に出るユーザー (Id・名前・メール)・組織の Id (ログインの `sub` と `organization_id`・トークンの応答の `id`) |
+| `IdTokenIncludesUserId` | ID トークンにも `user_id` を入れる (既定 false = UserInfo だけ) |
 | `TokenIssuedCount` / `ActiveTokenCount` / `ExpireTokens()` | 出したトークンの数・有効なトークンの数・全部を失効させる (次の要求は 401 `INVALID_SESSION_ID`) |
 | `AddRow(obj, values)` → Id / `AddRows(obj, rows)` | 行を足す。作成と同じ確かめをするが、システム項目 (CreatedDate など) も書ける。参照の列には `"@キー"` も書ける |
 | `GetRows(obj)` / `GetRow(obj, id)` / `GetId(key)` | 行を読む (値は .NET の値・数式も含む)・`$key` の行の Id |
@@ -103,11 +133,15 @@ var http = app.GetTestClient();   // BaseAddress は http://localhost/。instanc
 ## 答える口
 
 D = `/services/data/v68.0` (版はデータのファイルの `apiVersion`)。ほかの版は 404 `NOT_FOUND`。下に無いパスは 404、メソッドの違いは 405 `METHOD_NOT_ALLOWED` です。
-トークンと版の一覧以外は `Authorization: Bearer` が要ります (無い・失効は 401 `INVALID_SESSION_ID`・`WWW-Authenticate: Token`)。応答には `Sforce-Limit-Info` を付けます。
+トークン・版の一覧・ログインの口 (下の表の discovery・authorize・userinfo・keys。userinfo はログインのトークン) 以外は `Authorization: Bearer` が要ります (無い・失効は 401 `INVALID_SESSION_ID`・`WWW-Authenticate: Token`)。応答には `Sforce-Limit-Info` を付けます。
 
 | 口 | 内容 |
 |---|---|
-| `POST /services/oauth2/token` | クライアント資格情報フロー (`grant_type=client_credentials`・form-urlencoded) |
+| `POST /services/oauth2/token` | クライアント資格情報フロー (`grant_type=client_credentials`・form-urlencoded) と、ログインの認可コード (`grant_type=authorization_code`) |
+| `GET /.well-known/openid-configuration` | ログインのプロバイダの設定 (discovery。`issuer` は要求を受けた URL) |
+| `GET/POST /services/oauth2/authorize` | ログインの画面 (GET) と、選んだ結果 (POST)。`redirect_uri` に `code` と `state` を付けて戻す (`response_mode=form_post` なら自動で送るフォーム) |
+| `GET /services/oauth2/userinfo` | ログインした人の情報 (ログインで出したアクセストークン) |
+| `GET /id/keys` | ID トークンの署名を確かめる公開の鍵 |
 | `GET /services/data/` | 版の一覧 (1 つ) |
 | `GET D/sobjects/` | オブジェクトの一覧 (describeGlobal) |
 | `POST D/composite/batch` | describe (`GET v68.0/sobjects/X/describe`) だけ・25 件まで・`haltOnError` |
@@ -254,6 +288,9 @@ URI が 16,384 バイトを超えると 414 (HTML)、URI とヘッダーの合�
 - アクションは決まった 5 つの名前だけです。フローの実行の権限・Apex クラスへのアクセス・入力の変数の型の確かめはありません。
   実物の、アクセスの無い Apex クラスは結果の配列ではなくエラーの封筒 (400 `INSUFFICIENT_ACCESS`)、「フローを実行」の権限が無いときは結果 (400 `UNKNOWN_EXCEPTION`) です。
   実物のフローの出力の日付は `2026-12-07T00:00:00.000+0000` と日時の形で返ります (モックは入力をそのまま返すだけ)
+- ログイン (OpenID Connect): 公開されている資料の形 (discovery・UserInfo の項目) に合わせたものです。実物の組織では確かめていません。
+  パスワード・多要素認証・同意の画面・外部クライアントアプリケーションの設定 (コールバック URL・許可するユーザー・PKCE の要否) の確かめはなく、クライアント ID と秘密の中身も見ません。
+  ID トークンに入るクレーム・UserInfo の `preferred_username`・`email_verified` の値・ログアウト (end_session) は実物と同じとは限りません
 
 ## モックが決めたエラー
 
@@ -290,6 +327,9 @@ URI が 16,384 バイトを超えると 414 (HTML)、URI とヘッダーの合�
 | 無い版の `VersionData` | 404 | `NOT_FOUND` |
 | トークン: form-urlencoded でない | 400 | `invalid_request` |
 | トークン: grant_type の違い / client_id の違い / secret の違い (client_id と secret は実物) | 400 | `unsupported_grant_type` / `invalid_client_id` "client identifier invalid" / `invalid_client` "invalid client credentials" |
+| ログインのトークン: クライアントが空 / コードが無い・使用済み・期限切れ / 別のクライアントのコード / `redirect_uri` の違い / `code_verifier` の誤り | 400 | `invalid_client` / `invalid_grant` / `invalid_grant` / `redirect_uri_mismatch` / `invalid_grant` |
+| ログインの認可: `response_type` が code でない / scope に `openid` が無い・知らない scope / PKCE (S256) が無い | `redirect_uri` へ戻す | `unsupported_response_type` / `invalid_scope` / `invalid_request` |
+| UserInfo: トークンが無い・切れた・ログインのトークンでない | 401 | `invalid_token` "Bad_OAuth_Token" (`WWW-Authenticate: Bearer error="invalid_token"`) |
 | 414 / 431 | 414 / 431 | HTML のエラーページ |
 | `FailNext` の既定 | 指定 | 401 `INVALID_SESSION_ID`・404 `NOT_FOUND`・503 `SERVER_UNAVAILABLE`・ほか `UNKNOWN_EXCEPTION` ("Injected fault (HTTP n).") |
 | メソッドの違い | 405 | `METHOD_NOT_ALLOWED` (`Allow` ヘッダー付き) |

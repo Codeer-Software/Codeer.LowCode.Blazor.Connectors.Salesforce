@@ -137,8 +137,22 @@ Developer Edition の組織 1 つ・API 68.0・連携ユーザー 1 人 (Salesfo
 - `Product2Id` で作ると、販売価格がリスト価格と違えば 400 `FIELD_INTEGRITY_EXCEPTION`
 - 品目を足すと、商談の金額は品目の合計に置き換わる
 
+## Salesforce のアカウントでのログイン (2026-12-08)
+
+同じ Developer Edition の組織で、`SalesforceLoginProvider` のログイン (方式 1 = ユーザーの表は DB) を確かめた。Example を、データソースはモックのまま、ログインだけ実物につないで起動し、ブラウザーで利用者がログインした。
+
+- 外部クライアントアプリケーションはログイン専用に別に作った: 認可コードフロー・PKCE 必須・Web サーバーフローの秘密必須・Client Credentials Flow はオフ・コールバック URL `https://localhost:7137/signin-salesforce`
+- アプリが要求するスコープは `openid profile email` のまま通った。登録の画面で選んだのは openid と、id・profile・email・address・phone をまとめた項目
+- 初回は Salesforce が「アクセスを許可しますか?」の画面を出した。要求として出たのは「ID URL サービスにアクセス」「一意のユーザー識別子にアクセス」
+- 認可コードはクエリで返った (`ResponseMode = Query` で通った。form_post は試していない)
+- UserInfo の `user_id` は **18 桁**で、ID トークンの `sub` の末尾は `/` + `user_id` と一致した。ユーザーの表の外部ログイン名の列に 18 桁の Id を入れた行で本人に結び付いた。
+  Salesforce の画面の URL に出るユーザーの Id は 15 桁で、そのままでは一致しない (列には 18 桁の Id を入れる)
+- 公開の設定 (discovery): `issuer` は My Domain の URL、`code_challenge_methods_supported` は `S256`、`end_session_endpoint` はある、`response_modes_supported` は載っていない
+- アプリのログアウトでは、アプリのログイン画面に戻った (Salesforce のログアウトはしない作り。その後に Salesforce のログインが残っているかは見ていない)
+
 ## まだ確かめていないこと
 
 - 取り消したトークンでのコネクターの取り直し (T6。上のとおり区別できていない。401 のときの取り直しは HTTP の偽物のテスト (SalesforceConnectionTest) で確かめている)
 - `PreconditionUsesSystemModstamp`・同じ秒の中の更新・`UNABLE_TO_LOCK_ROW`・2,000 行を超える GROUP BY (作るのが難しい・Developer Edition の容量)
 - サンプル画面 (Example) を実組織につないだ確認
+- Salesforce のアカウントでのログインのうち: 方式 2 (Salesforce の `User` をアプリのユーザーにする)・クライアント資格情報フローと同じアプリに両方を持たせられるか・form_post・ログアウトの後に Salesforce のログインが残ること

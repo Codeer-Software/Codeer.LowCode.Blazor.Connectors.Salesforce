@@ -10,23 +10,25 @@ Salesforce の REST API と SOQL を、外部クライアントアプリケー�
 
 | パッケージ | 入れる所 | 内容 |
 |---|---|---|
-| `Codeer.LowCode.Blazor.Connectors.Salesforce.Server` | サーバー | コネクター本体 (一覧・検索・集計・作成・更新・削除・フロー / 呼び出し可能 Apex の実行・ファイルの読み書きとダウンロード) |
+| `Codeer.LowCode.Blazor.Connectors.Salesforce.Server` | サーバー | コネクター本体 (一覧・検索・集計・作成・更新・削除・フロー / 呼び出し可能 Apex の実行・ファイルの読み書きとダウンロード)・Salesforce のアカウントでのアプリのログイン (`SalesforceLoginProvider`) |
 | `Codeer.LowCode.Blazor.Connectors.Salesforce.Designer` | デザイナ | メニュー「Tools > Salesforce のメタ情報を更新」・デザインチェック・AI 用の仕様 (SpecDocs) |
 | `Codeer.LowCode.Blazor.Connectors.Salesforce` | クライアントとサーバー | ファイル (Salesforce Files) のフィールド。使わないアプリには要りません |
 
 ## いまの状態
 
 **公開済みで、実物の組織 (Developer Edition 1 つ) でも確かめてあります。急ぎの残作業はありません。** 次に触るのは、不具合の報告か [TODO.md](TODO.md) の項目です。
+Salesforce のアカウントでのログイン (`SalesforceLoginProvider`) は後から足したもので、まだ公開していません。実物の組織では方式 1 (ユーザーの表は DB) のログインを 2026-12-08 に確かめました。方式 2 はモックでだけ確かめています。
 
 | 項目 | 状態 |
 |---|---|
 | nuget.org の版 | `.Server` **0.1.1**・`.Designer` 0.1.0・クライアント用 0.1.0 (どれも公開済み) |
+| 未公開の版 | `.Server` 0.1.2 (ログインの追加。Extras.Server 0.39.0 を参照)・`.Designer` 0.1.1 (SpecDocs にユーザーモジュールの節)。クライアント用は変更なし |
 | 依存する本体 | 製品の csproj は `Codeer.LowCode.Blazor` 1.3.79・`Codeer.LowCode.Blazor.Designer` 1.3.77。Example と SeleniumTest は 1.3.80 (集計の画面で Enum の表示名が出ない本体の不具合は 1.3.80 で直っています) |
-| `.Test` (単体・モックとの結合) | 652 件成功 (2026-12-07)。実物の組織は要りません |
-| `SeleniumTest` (ブラウザ) | モック 15 件・実物 5 件、成功 (2026-12-07) |
+| `.Test` (単体・モックとの結合) | 680 件成功 (ログインの 28 件を含む。2026-12-07)。実物の組織は要りません |
+| `SeleniumTest` (ブラウザ) | モック 19 件 (うちログイン 4 件。開発用証明書が要る)・実物 5 件、成功 (2026-12-07) |
 | `DesignerTest` (デザイナの GUI) | モック 13 件・実物 1 件、成功 (2026-12-07) |
-| 実物の組織での確認 | T1〜T9 と、ロケール en_US・フローの実行権限なし・クライアント資格情報フロー無効の場合。結果は [RealOrg-TestResults.md](RealOrg-TestResults.md) |
-| 実物で確かめていないこと | `CLAUDE.md` の「まだ確かめていないこと」(楽観ロックの比べる列・同じ秒の更新・行ロック・2,000 行を超える GROUP BY など) |
+| 実物の組織での確認 | T1〜T9 と、ロケール en_US・フローの実行権限なし・クライアント資格情報フロー無効の場合、Salesforce のアカウントでのログイン (方式 1)。結果は [RealOrg-TestResults.md](RealOrg-TestResults.md) |
+| 実物で確かめていないこと | `CLAUDE.md` の「まだ確かめていないこと」(楽観ロックの比べる列・同じ秒の更新・行ロック・2,000 行を超える GROUP BY・ログインの方式 2 / form_post / ログアウトの後など) |
 
 ## 準備
 
@@ -128,7 +130,7 @@ Salesforce の REST の 1 件の操作はトランザクションに入りませ
   接続情報はリポジトリの外 (環境変数・ユーザー シークレット) に置きます。実測の応答を文書に貼るときは Id と名前を伏せます
 - 実物で確かめていないことを「確認済み」と書かない
 - CLB の本体は本体のリポジトリで変えます (このリポジトリの都合で直接は変えません)。足りない口があれば本体の担当に相談します
-- 公開済みの版の番号で作り直しません。次の版は `.Server` 0.1.2・`.Designer` / クライアント用 0.1.1 から (手順は CLAUDE.md の「リリース」)
+- 公開済みの版の番号で作り直しません。未公開の `.Server` 0.1.2・`.Designer` 0.1.1 は、公開するまでその番号のまま変更を足せます (手順は CLAUDE.md の「リリース」)
 - 文書は日本語 (パッケージの `PackageReleaseNotes` だけ英語)。会社名の表記は Codeer
 
 ## Claude Code で作業するとき

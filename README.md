@@ -10,6 +10,7 @@ Salesforce をデータソースの 1 つとして登録すると、DB のテー
 - オブジェクトと項目の定義 (メタ情報) はデザイナで取り込み、デザインと一緒にアプリへ配ります (アプリの実行中に定義を取りに行きません)
 - レコードに付いたファイル (Salesforce Files) は専用のフィールドで、一覧・追加・ダウンロード・関連付けを外す
 - Salesforce 側へのコードの配備 (Apex・パッケージ) は不要
+- アプリのログインに Salesforce のアカウントを使うこともできます (下の「Salesforce のアカウントでログインする」)
 
 > 実物の Salesforce での確認は、Developer Edition の組織 1 つで行いました (結果は [Docs/RealOrg-TestResults.md](Docs/RealOrg-TestResults.md))。組織の設定やロケールで挙動が変わる点があるので、本番の前に Sandbox で動作を確かめてください。
 
@@ -181,6 +182,110 @@ public async Task<IActionResult> DownloadAsync(string? module, string? id, strin
 ```
 
 見本は Example の `LowCodeApp.Server/Controllers/SalesforceFilesController.cs` です。ブラウザで開かせず保存させる (`application/octet-stream`・添付・`nosniff`) ようにしてください。名前は利用者が付けたものです。
+
+## Salesforce のアカウントでログインする
+
+Salesforce は OpenID Connect のプロバイダになれます。コネクターの `SalesforceLoginProvider` (`.Server`) をアプリの外部ログインの対応表に足すと、
+ログイン画面に「Salesforce」のボタンが出て、Salesforce のアカウントでアプリにログインできます (Extras の Entra ID / Google と同じ外部ログインの口 `IExternalLoginProvider` の Salesforce 版)。
+
+> 実物の Salesforce では、Developer Edition の組織 1 つで方式 1 (下記) のログインを確かめました (結果は [Docs/RealOrg-TestResults.md](Docs/RealOrg-TestResults.md))。
+> 方式 2 は手元のモックでだけ確かめています。本番の前に Sandbox で確かめてください。
+
+**本人は Salesforce のユーザーの Id (`user_id`) で決めます。メールやユーザー名は突き合わせに使いません。**
+ユーザー名やメールは変えられるので、変わらないユーザーの Id をユーザー名 (アプリのユーザーと突き合わせる値) にします。
+Id はログインの後に Salesforce のユーザー情報 (UserInfo) から読みます。ID トークンの `sub` (利用者を表す URL) の末尾がその Id と合わないときは、ログインさせません。
+
+ログインした人をアプリのどのユーザーにするかで、2 つの方式があります。
+
+| | 方式 1: ユーザーの表は DB | 方式 2: Salesforce のユーザーをアプリのユーザーにする |
+|---|---|---|
+| ユーザーモジュール | DB の表 (`AppUser` など) | Salesforce の `User` のモジュール |
+| 突き合わせ | ユーザーの Id と、ユーザーの表の外部ログイン名の列 | ユーザーの Id と、`User` の Id |
+| ユーザーの登録 | アプリの側で行を作る (行の無い人はログインできない) | 要らない (Salesforce のユーザーがそのままアプリのユーザー) |
+| パスワードのログイン | 併用できる | できない (パスワードの列を持たない) |
+| セッションの失効 (DbColumnSessionStamp) | 使える | 使えない |
+
+### Salesforce 側の準備
+
+- **外部クライアントアプリケーション**で OAuth を有効にし、ブラウザーを経由する認可コードフロー (Web サーバーフロー) で使えるようにします
+- コールバック URL に `https://<アプリのホスト>/signin-salesforce` を書きます
+- OAuth のスコープに `openid` と、`profile`・`email` を含む項目を選びます (アプリは `openid profile email` を要求します)
+- PKCE を必須にしてかまいません (アプリは PKCE を付けて要求します)。Web サーバーフローの秘密も必須にしてかまいません (アプリは ClientSecret を送ります)
+- コンシューマー鍵 (ClientId) とコンシューマーの秘密 (ClientSecret) を控えます
+- アプリは ID トークンの署名・発行者・宛先・期限・nonce を確かめます
+
+確かめた組織では、ログイン専用の外部クライアントアプリケーションを作り (認可コードフロー・PKCE 必須・Web サーバーフローの秘密必須・クライアント資格情報フローはオフ)、
+登録の画面で openid と、id・profile・email・address・phone をまとめた項目を選びました。初回のログインでは、Salesforce がアクセスを許可するかを聞く画面を出しました。
+
+データソースの接続 (クライアント資格情報フロー) とは別の設定にします。同じ外部クライアントアプリケーションに両方を持たせることもできると見ていますが、確かめていません (確かめたのは別のアプリにした構成です)。
+画面の名前・手順は Salesforce の版によって変わります。Salesforce のヘルプで、外部クライアントアプリケーションと Web サーバーフロー (Web Server Flow) の説明を見てください。
+
+ログアウトはアプリのログアウトだけです (アプリのログイン画面に戻ります。Salesforce のログアウトはしません)。
+
+### アプリの設定
+
+ホストの外部ログインの対応表 (`Source/Example` では `Extras/ExternalLoginTable.cs`) に 1 行足し、設定は `appsettings.json` の `SalesforceLogin` に書きます。
+ClientSecret は `appsettings.Development.json` か環境変数 (`SalesforceLogin__ClientSecret`) に置き、リポジトリに入れないでください。
+
+```csharp
+if (config.SalesforceLogin.IsConfigured) list.Add(new SalesforceLoginProvider(config.SalesforceLogin));
+```
+
+```json
+{
+  "SalesforceLogin": {
+    "ClientId": "<外部クライアントアプリケーションのコンシューマー鍵>",
+    "ClientSecret": "<コンシューマーの秘密>",
+    "Url": "https://example.my.salesforce.com"
+  }
+}
+```
+
+| キー | 書く値 |
+|---|---|
+| `ClientId` / `ClientSecret` | 外部クライアントアプリケーションの値。`ClientId` が空ならログインのボタンは出ない |
+| `Url` | 組織の My Domain の URL (データソースの `Url` と同じ。Sandbox はその Sandbox の My Domain)。`<Url>/.well-known/openid-configuration` を読む |
+| `DisplayName` | (任意) ボタンに出す名前。空なら `Salesforce` |
+
+`Url` は https でないと動きません (ASP.NET Core の OpenID Connect が https でしか設定を読まないため)。手元のモックで試すときも https で起動します ([Docs/SalesforceMock.md](Docs/SalesforceMock.md))。
+
+### 方式 1: ユーザーの表は DB
+
+ユーザーモジュール (`AppUser` など) にユーザーの Id を入れるフィールド (TextField など) を足し、ログインアカウントの契約 (`LoginAccount`) の `ExternalLoginName` にそのフィールドを選びます。
+Salesforce でログインした人のユーザーの Id が、どれかの行のそのフィールドと一致すればその行のユーザーになります。一致する行が無ければ、ログイン画面に「このアカウントは登録されていません」で戻ります。
+
+**ユーザーの Id は 18 桁のものを入れてください。** ログインで受け取る Id は 18 桁です。Salesforce の画面の URL に出る 15 桁の Id では一致しません。
+パスワードのログイン (`LoginName` / `PasswordHash`) はそのまま使えます。パスワードを持たない行 (Salesforce でだけログインする人) も作れます。
+
+**外部ログイン名の列 (`ExternalLoginName`) は、外部ログインの全部で共通の 1 列です。** Entra ID / Google など、ほかの外部ログインはこの列をメールや UPN と突き合わせます。
+Salesforce のユーザーの Id を入れると、ほかの外部ログインはその列で本人を見つけられなくなります。
+併用するときは、ホストの `ExternalLoginUserResolver` で `identity.Provider` ごとに引く列を分けてください
+(Salesforce のときだけ Id の列 = `FindByExternalLoginNameAsync`、ほかはログイン ID の列 = `FindByLoginNameAsync` など)。
+
+### 方式 2: Salesforce のユーザーをアプリのユーザーにする
+
+デザインのユーザーモジュール (`CurrentUserModuleDesignName`) を、Salesforce の `User` のモジュールにします (Example の `SalesforceUser`)。
+
+| フィールド | DbColumn | |
+|---|---|---|
+| Id (IdField) | `Id` | Salesforce のユーザーの Id がアプリのユーザーの Id になる |
+| 表示名 (TextField) | `Name` | 画面に出す名前 |
+| メール (TextField) | `Email` | ユーザーのメール |
+| LoginAccount (ログインアカウントの契約) | | `LoginName` = メール、`ExternalLoginName` = Id、`DisplayName` = 表示名。パスワード・有効フラグ・セッションの印は選ばない |
+
+- モジュールは読むだけにします (CanCreate / CanUpdate / CanDelete をオフ)。ユーザーの登録・無効化は Salesforce でします
+- **Salesforce でユーザーを無効にしても、すでにログインしている人は、アプリのログインの有効期間 (Cookie) が切れるまでアプリを使えます。** 止まるのは、次に Salesforce のログインを通るときです。
+  早く止めたいときは、ホストの Cookie の有効期間を短くしてください (Example は 8 時間で、使っている間は延びます)
+- データソースの連携用の実行ユーザーに `User` を読む権限が要ります (ログインする人の権限ではありません)。接続文字列に `Objects` を書くときは `User` も入れてください
+- パスワードのログインはできません。管理者もパスワードでは入れないので、最初から Salesforce でログインできる人をそろえておきます
+- セッションの失効 (DbColumnSessionStamp) は使えません (ログインの仕組みは、Salesforce のようなコネクターのデータソースではユーザーの行を読むことだけに対応していて、セッションの印には対応していません。契約で選ぶとエラーになります)
+
+**ホストの結線**: ログインの仕組み (Extras の `LoginAccountStore`) は、ユーザーの行をモジュールの読み書きを通さずに、ホストから渡された `IDbAccessor` で読みます。
+方式 2 では、そこに Salesforce のコネクターを渡した `DbAccessor` (`ModuleDataIO` に渡すのと同じもの) を渡してください。コネクターを渡していない `DbAccessor` を渡すと、Salesforce のデータソースを DB として開こうとしてログインが失敗します。
+`Source/Example` では `DataService` にコネクターを渡した `DbAccess` を 1 つだけ持たせ、`ModuleDataIO`・ログイン (パスワード・外部ログイン・Cookie の照合)・一時ファイルの管理に渡しています。
+
+**ログインした人と、Salesforce への読み書きをするユーザーは別です。**
+Salesforce への読み書きは、ログインした人ではなく、データソースの連携用の実行ユーザーの権限で行われます。利用者ごとの権限は CLB のモジュールの権限で決めます。
 
 ## 動きと制限
 

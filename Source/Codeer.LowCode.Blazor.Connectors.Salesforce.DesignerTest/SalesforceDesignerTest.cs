@@ -21,7 +21,7 @@ namespace Codeer.LowCode.Blazor.Connectors.Salesforce.DesignerTest
         //Example/Design のメタ情報のファイルのオブジェクト (Objects を書かない接続文字列で、モックの定義から省略時の選び方で選んだもの。ファイルの中は名前の順)
         static readonly string[] ExampleTables = { "Account", "Contact", "Delivery__c", "Opportunity", "OpportunityLineItem", "ShippingHistory__c", "Task", "User" };
         //Example の Salesforce のモジュール (AppUser は SQLite。一時の SQLite には表が無いのでデザインチェックの対象にしない)
-        static readonly string[] ExampleSalesforceModules = { "Account", "Contact", "Opportunity", "OpportunityLineItem", "Delivery", "SalesByAccount", "AccountCountFlow" };
+        static readonly string[] ExampleSalesforceModules = { "Account", "Contact", "Opportunity", "OpportunityLineItem", "Delivery", "SalesByAccount", "AccountCountFlow", "SalesforceUser" };
         static readonly TimeSpan LaunchLimit = TimeSpan.FromSeconds(120);
         static readonly TimeSpan Timeout = DesignerDriver.DefaultTimeout;
 

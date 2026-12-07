@@ -7,8 +7,8 @@ Salesforce のモックにつないで、取引先・取引先責任者・商談
 |---|---|
 | `LowCodeApp.Server` / `LowCodeApp.Client` / `LowCodeApp.Client.Shared` | Web アプリ。コネクターの組み込みは `LowCodeApp.Server/Infrastructure/DataService.cs` (`DbAccessor` の `Connectors` に `SalesforceConnector` を渡す所)。ファイルのフィールドの組み込みは `LowCodeApp.Server/Program.cs` と `LowCodeApp.Client.Shared/Services/AppInfoService.cs` (`SalesforceFieldsInitializer.Initialize()`)・ダウンロードの口 `LowCodeApp.Server/Controllers/SalesforceFilesController.cs` |
 | `LowCodeApp.Designer` | コネクターを組み込んだデザイナ (結線は `App.xaml.cs` と `DbAccessorFactory.cs`) |
-| `Design` | デザインのプロジェクト (`app.clprj`)。モジュール `Account` / `Contact` / `Opportunity` / `OpportunityLineItem` / `Delivery` (Salesforce)、`SalesByAccount` (集計の画面)・`AccountCountFlow` (フローの実行の画面) と `AppUser` (ログインするユーザー・SQLite) |
-| `Data/main.sql` | ログインするユーザーの表と、最初のユーザー (admin / admin) |
+| `Design` | デザインのプロジェクト (`app.clprj`)。モジュール `Account` / `Contact` / `Opportunity` / `OpportunityLineItem` / `Delivery` (Salesforce)、`SalesByAccount` (集計の画面)・`AccountCountFlow` (フローの実行の画面)・`SalesforceUser` (Salesforce のユーザー。読むだけ) と `AppUser` (ログインするユーザー・SQLite) |
+| `Data/main.sql` | ログインするユーザーの表と、最初のユーザー (admin / admin) と、Salesforce でだけログインするユーザー (モックのユーザー `taro.yamada@example.com`。パスワードなし) |
 
 .NET 10 の SDK が要ります (デザイナとモックは .NET 8)。CLB のライセンスを登録したマシンで動かします。
 以下のパスは例です。変えるときは、それぞれの設定を同じ値にそろえます。
@@ -84,9 +84,35 @@ dotnet run --project Source/Example/LowCodeApp.Server --launch-profile http
 | `OpportunityLineItem` | 商談品目。商談の詳細の中の一覧の行。合計金額は数式 (表示だけ)。メニューには出しません |
 | `Delivery` (「納品」) | カスタムオブジェクト `Delivery__c`。自動採番の納品番号 (表示だけ)・日時 (`SaveAsUtc`)・時刻・複数選択リスト (`Gift;Express` の文字)・状況 (Enum `DeliveryStatus`)・長いテキストエリアの備考 |
 | `SalesByAccount` (「取引先別の商談金額」) | 商談の金額を 取引先 × フェーズ で集計するクロス集計 (スクリプトの `ModuleAggregator`)。金額の多い 5 社だけを出す |
+| `SalesforceUser` (「Salesforce のユーザー」) | `User`。氏名・メール・部署・有効を読むだけ (作成・更新・削除はしない)。Salesforce のアカウントでのログインの方式 2 で、ユーザーモジュールにするときに使う |
 | `AccountCountFlow` (「取引先の件数 (フロー)」) | 業種を選んでボタンを押すと、フロー `CountAccounts` を実行して取引先の件数を出す (ExecuteSqlField のストアドプロシージャ。文は `flow/CountAccounts`)。モックにあるフローなので、実物の組織では同じ API 名の自動起動フロー (入力 `Industry`・出力 `Count`) を作る |
 
 DB とデザインの置き場所は `LowCodeApp.Server/appsettings.Development.json` (`ConnectionStrings:Main`・`DesignFileDirectory`) です。環境変数 `ConnectionStrings__Main`・`DesignFileDirectory` でも上書きできます。
+
+## Salesforce のアカウントでログインする
+
+モックを https つきで起動していれば、ログイン画面の「Salesforce」のボタンからモックのユーザーでログインできます。
+ASP.NET Core の開発用証明書を信頼済みにしてから (`dotnet dev-certs https --trust`)、待ち受ける URL に https を足してモックを起動します ([SalesforceMock.md](SalesforceMock.md))。
+
+```
+dotnet run --project Source/Salesforce.Mock -- --urls "http://localhost:5083;https://localhost:5084"
+```
+
+ログインの設定 (`SalesforceLogin`) はリポジトリに入れず、環境変数か `appsettings.Development.json` で渡します (PowerShell の例。`ClientId`・`ClientSecret` はモックなら空でなければ何でもよい)。
+
+```
+$env:SalesforceLogin__ClientId = "mock-client"
+$env:SalesforceLogin__ClientSecret = "mock-secret"
+$env:SalesforceLogin__Url = "https://localhost:5084"
+```
+
+ユーザーモジュールは `AppUser` のままで、Salesforce のユーザーの Id を `AppUser` の SalesforceユーザーID の列 (契約の `ExternalLoginName`) と突き合わせます ([README](../README.md) の方式 1)。
+このサンプルの `AppUser` の外部ログイン名は Salesforce の突き合わせ用です (ほかの外部ログインと併用するときは [README](../README.md) の方式 1 のとおり、引く列を分けます)。
+モックの画面で「山田 太郎」を選ぶと「山田 太郎」でログインします。ほかのユーザーは `AppUser` に行が無いので「このアカウントは登録されていません」で戻ります。admin / admin のログインもそのまま使えます。
+
+ユーザーモジュールを `SalesforceUser` にする方式 2 も、このサンプルで動きます (デザインの `app.clprj` の `CurrentUserModuleDesignName` を `SalesforceUser` にしてデザインを配り直す)。
+ログインの仕組みには `DataService.DbAccess` (Salesforce のコネクターを渡したもの。`ModuleDataIO` に渡すのと同じ) を渡しているので、Salesforce のユーザーをアプリのユーザーとして読めます。
+このときモックの画面で選んだユーザーが、そのままアプリのユーザーになります (admin / admin のログインは使えなくなります)。
 
 ## 実物の Salesforce につなぐ
 
