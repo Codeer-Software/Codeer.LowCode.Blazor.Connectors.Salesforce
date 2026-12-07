@@ -427,3 +427,7 @@ FodyWeavers.xsd
 
 Source/Example/Design/designer.settings.Development.json
 Source/Example/Design/.ide/
+
+# Claude Code (個人の設定。共有する設定は .claude/settings.json)
+.claude/settings.local.json
+CLAUDE.local.md

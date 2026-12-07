@@ -11,8 +11,8 @@
 | 6 | 管理者が画面から取引先 CLB Files Testに テスト資料.txt（7 B）と noext（3 B）を添付し、2 件の表示を確認。 |
 | 7 | 4 フローすべて有効バージョンあり。Greeting と CLBNoAccess をデプロイ済み。 |
 | 8 | 指定 API 名の権限セットを割り当て済み。表示ラベルは CLB Connector Test Permissions。Greeting のみを Apex アクセスに指定。商談商品に独立した CRUD 設定欄はなく、実効アクセスはテストで確認する。 |
-| 9 | 標準価格表に有効な CLB テスト商品を登録。価格表エントリ 01ubm00000AaDozAAF は単価 1,000、有効。 |
-| 10 | Developer Edition、複数通貨は無効、USD。デプロイ 0Afbm00000rMOpxCAG 成功（42 件）。 |
+| 9 | 標準価格表に有効な CLB テスト商品を登録。価格表エントリは単価 1,000、有効。 |
+| 10 | Developer Edition、複数通貨は無効、USD。デプロイ成功（42 件）。 |
 
 このリポジトリで Salesforce コネクターの既存テストを全件実行し、結果を報告してください。リポジトリのルートから開始し、`CLAUDE.md` のビルド・テスト手順も確認してください。
 

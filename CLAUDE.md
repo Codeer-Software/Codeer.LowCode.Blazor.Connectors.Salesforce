@@ -1,13 +1,21 @@
 # Codeer.LowCode.Blazor.Connectors.Salesforce - Project Guide
 
+引き継ぎの入口は `Docs/Handover.md` (人が読む引き継ぎ。いまの状態・準備・次にやること)。
+
 ## プロジェクト概要
 
 Codeer.LowCode.Blazor (CLB) のモジュールを Salesforce のオブジェクト (標準オブジェクト・カスタムオブジェクト) に結び付けるコネクター。
 NuGet パッケージ `Codeer.LowCode.Blazor.Connectors.Salesforce.Server` / `Codeer.LowCode.Blazor.Connectors.Salesforce.Designer` / `Codeer.LowCode.Blazor.Connectors.Salesforce` (クライアント用。ファイルのフィールド) (MIT) として配布する。
 
 - **ターゲット**: .NET 8.0 / C# (Nullable 有効, ImplicitUsings 有効)。Example の Web アプリだけ net10
-- **本体リポジトリ**: `C:\tfs\codeer\Codeer.LowCode.Blazor` (参照用、直接編集しない)。本体は NuGet パッケージで参照する
-- **作りの手本**: `C:\GitHub\Codeer.LowCode.Blazor.Connectors.FileMaker` / `C:\GitHub\Codeer.LowCode.Blazor.Connectors.NetSuite` (同じ構成の先行コネクター。プロジェクトの分け方・csproj・テストのハーネス・Example・Designer の結線はここに揃える)
+- **本体**: NuGet パッケージ `Codeer.LowCode.Blazor` で参照する (ビルドとテストはパッケージだけでできる。参照するパッケージは全部 nuget.org にあり、リポに NuGet.config は無い)。
+  本体のソース (社内のリポジトリ `Codeer.LowCode.Blazor`。公開していない) は参照用で、直接編集しない。
+  コネクターの約束は、マニュアルの「データソースのコネクターを作る」(https://github.com/Codeer-Software/Codeer.LowCode.Blazor.Manual/blob/main/JP/user_code/data_source_connector.md) にある。
+  本体のソースが手元にあれば、`DataIO/Connectors/` の doc コメントが正本
+- **作りの手本**: FileMaker 版 (https://github.com/Codeer-Software/Codeer.LowCode.Blazor.Connectors.FileMaker) / NetSuite 版 (https://github.com/Codeer-Software/Codeer.LowCode.Blazor.Connectors.NetSuite)
+  (同じ構成の先行コネクター。プロジェクトの分け方・csproj・テストのハーネス・Example・Designer の結線はここに揃える)。
+  SeleniumTest / DesignerTest は desknet's NEO 版 (https://github.com/Codeer-Software/Codeer.LowCode.Blazor.Connectors.DeskNets) と同じ形。手元に無ければこのリポの隣に clone して読む
+- **現在地と次にやること**: `Docs/Handover.md` と `Docs/TODO.md`
 - **利用者向けドキュメント**: `README.md` / モックは `Docs/SalesforceMock.md` / サンプルは `Docs/Example.md`
 - **TODO**: `Docs/TODO.md` (これから対応する予定のもの)
 - **調査資料**: `Docs/04-Salesforce-API.md` (API の資料) / `Docs/Bk/04-Salesforce-Design.md` (実装前の設計メモ。実装とは違う) / `Docs/05-Research-Request.md` (追加調査の依頼) /
@@ -66,7 +74,9 @@ MSBUILDDISABLENODEREUSE=1 dotnet test Codeer.LowCode.Blazor.Connectors.Salesforc
 テストは `Salesforce.Mock` も参照してビルドする (結合テストはモックの `mock-data.json` を使う)。結合テストだけ流すなら `--filter "FullyQualifiedName~Mock"`。
 
 `.Designer` と `Example/LowCodeApp.Designer` は WPF なので dotnet CLI ではなく VS の MSBuild でビルドする
-(`"C:/Program Files/Microsoft Visual Studio/2022/Professional/MSBuild/Current/Bin/MSBuild.exe" <csproj> -restore -m:1 -v:m -p:UseSharedCompilation=false`)。
+(`"<VS の MSBuild.exe>" <csproj> -restore -m:1 -v:m -p:UseSharedCompilation=false`)。
+MSBuild.exe の場所は VS の版とエディションで変わる (例: VS 2026 Professional なら `C:/Program Files/Microsoft Visual Studio/18/Professional/MSBuild/Current/Bin/MSBuild.exe`)。
+slnx の全体と Example の Web アプリ (net10) は VS 2026 (18) の MSBuild が要る。
 
 ### GUI テスト (DesignerTest)
 
@@ -75,7 +85,7 @@ MSBUILDDISABLENODEREUSE=1 dotnet test Codeer.LowCode.Blazor.Connectors.Salesforc
 
 ```bash
 cd Source
-MSBUILDDISABLENODEREUSE=1 "C:/Program Files/Microsoft Visual Studio/18/Professional/MSBuild/Current/Bin/MSBuild.exe" Codeer.LowCode.Blazor.Connectors.Salesforce.DesignerTest/Codeer.LowCode.Blazor.Connectors.Salesforce.DesignerTest.csproj -restore -m:1 -v:m -p:UseSharedCompilation=false
+MSBUILDDISABLENODEREUSE=1 "<VS の MSBuild.exe>" Codeer.LowCode.Blazor.Connectors.Salesforce.DesignerTest/Codeer.LowCode.Blazor.Connectors.Salesforce.DesignerTest.csproj -restore -m:1 -v:m -p:UseSharedCompilation=false
 dotnet test Codeer.LowCode.Blazor.Connectors.Salesforce.DesignerTest/bin/Debug/net8.0-windows/Codeer.LowCode.Blazor.Connectors.Salesforce.DesignerTest.dll --no-build --filter "TestCategory!=SalesforceLive"
 ```
 
@@ -115,6 +125,17 @@ dotnet test Codeer.LowCode.Blazor.Connectors.Salesforce.SeleniumTest --no-build
   既存の行は読むだけ。書くのは `CLB-RUN-<GUID>` の取引先とファイルだけで、失敗しても後始末 (コネクターで直接削除。ファイルは関連付けを外しても残るので `ContentDocument` ごと消す) する。
   接続文字列・URL・鍵・秘密はテストの出力に出さない (サーバーの出力は伏せてから出す)。手元で流すときは同じ PowerShell で
   `$env:ConnectionStrings__Salesforce = [Environment]::GetEnvironmentVariable('ConnectionStrings__Salesforce','User'); $env:SALESFORCE_RUN_LIVE='1'` としてから `dotnet test ... --no-build --filter "TestCategory=SalesforceLive"`
+  (接続文字列をユーザーの環境変数に置いている場合。置いていなければ `Docs/Set-SalesforceTestConnection.ps1` でそのセッションに入れる)。
+  実物の組織に要る準備 (オブジェクト・項目・フロー・Apex・権限セット・取引先 `CLB Files Test` とファイル 2 つ) は `Docs/ChatGPT-Salesforce-Setup.md`・`Docs/ChatGPT-Salesforce-Setup-2.md`・`Docs/SalesforceTestMetadata/`
+
+### リリース (NuGet パッケージ)
+
+- 公開済み (2026-12-07): `.Server` 0.1.1・`.Designer` 0.1.0・クライアント用 0.1.0。製品の csproj が参照する本体は `Codeer.LowCode.Blazor` 1.3.79・`Codeer.LowCode.Blazor.Designer` 1.3.77
+  (Example とテストは本体 1.3.80。集計の Enum の表示名の不具合が直った版)
+- 3 つの csproj は `GeneratePackageOnBuild`。VS 2026 (18) の MSBuild で Release の Rebuild をして作る。`.Designer` は `.Server` とクライアント用を ProjectReference で作り直すので、`.Designer` を最後にする
+- 変えたパッケージだけ版を上げる (変更の無いパッケージは上げない)。公開済みの版の番号で作り直さない。次の版は `.Server` 0.1.2・`.Designer` / クライアント用 0.1.1 から
+- `PackageReleaseNotes` は英語で、その版の変更だけ (前の版の文は消す)。書く前に nuget.org の公開済みの版を確かめる
+- 本体の版を上げるときは、`.Server`・クライアント用・`.Designer` の参照をそろえる (`.Designer` は本体の Designer パッケージも)
 
 ## 設計: 本体のコネクター (IDataSourceConnector) として載せる (REST API + SOQL)
 
@@ -323,6 +344,8 @@ GROUP BY の無い集計で行が 0 件のとき、0 行の応答と「件数 0 
 - 実物の Salesforce 組織で確かめていないことを「確認済み」と書かない
 - 公開リポジトリ。実在の組織の URL・ID・鍵・秘密・顧客の名前をコード・テスト・ドキュメントに書かない (例は `example.my.salesforce.com`)
 - モックの既定に合わせたコードを書かない (切り替えの両側で同じ結果になること)
+- 機能の範囲を決めるときは、先行のコネクター (FileMaker / NetSuite など) にある機能を最初から入れる (第 1 版でフローの実行・ファイルを外したが、先例のある機能を外すのは不可とされて追加した)
+- 実物の組織のテストは、既存の行を読むだけにし、書くのは実行ごとに作る行 (`CLB-RUN-<GUID>`) だけにする (後始末もテストがする)
 - 利用者向けの文書 (README・Docs) は日本語。会社名の表記は Codeer
 
 ## 実物での確認 (2026-12-07)
@@ -336,14 +359,18 @@ Developer Edition の組織 1 つ (API 68.0・連携ユーザーは Salesforce I
 - 照合は連携ユーザーのロケールで変わる (ja_JP は `=` / `LIKE` が英字の全角・半角を区別せず、GROUP BY がかな・全角半角を 1 つにまとめる。en_US は区別する)。
   ja_JP では集計のグループの件数と条件で絞った件数が合わないことがある。コネクターでは直さず README に制限として書いた (メモリでの集計し直しは `MaxRows` を超える集計を壊し、ロケールごとの照合も再現できないため)
 - 実物で確かめるときは、連携ユーザーにオブジェクトの権限と**項目の権限**が要る (無い項目は describe に出ない・無いオブジェクトは一覧に出ない。フローも連携ユーザーの項目の権限で動く)
+- 切り替えて戻す操作 (`Docs/ChatGPT-Salesforce-Setup-2.md` の B-1 ロケール en_US・B-2 フローの実行権限なし・B-3 クライアント資格情報フロー無効) でも確かめた (結果は `Docs/RealOrg-TestResults.md` の T2・T8・T6)
+- その後、SeleniumTest (`Live/LiveAccountTest` 5 件) と DesignerTest (`Live_UpdateMetadata_WritesLiveObjects`) の実物のテストを足して通した。
+  ここで見つけた不具合 (一覧の行の更新に、作成でしか書けない親の参照 = 商談品目の `OpportunityId` が今の値のまま入ると必ず失敗) は、今の値と同じなら送らないように直した (`.Server` 0.1.1)
+- 素の REST で 1 条件を 1 要求で送って挙動を記録する道具は、リポには入れていない (要るときは作り直す)
 
 ### まだ確かめていないこと
 
 - `PreconditionUsesSystemModstamp` (LastModifiedDate と SystemModstamp が毎回同じ値だった)・同じ秒の中の別の更新・`UNABLE_TO_LOCK_ROW`
 - `AggregateOverflowReturnsNotDone` / `SmallBatch` (2,000 行を超える組。Developer Edition のデータ容量では作れない)
-- 取り消したトークンでの取り直し (画面からセッションを取り消しても照会は失敗しなかったが、取り直したのか取り消しが効かなかったのかは分けられていない)
+- 取り消したトークンでの取り直し (画面からセッションを取り消しても照会は失敗しなかったが、取り直したのか取り消しが効かなかったのかは分けられていない。確かめる予定はない)
 - 応答を失った作成 (外部 ID での照合は TODO)・大きいファイル (JSON の Base64 の上限)
-- サンプル画面 (Example) を実組織につないだ確認
+- サンプル画面 (Example) のうち、取引先責任者・商談・納品を実組織につないだ確認 (取引先・フロー・集計の画面は SeleniumTest の実物のテストで確かめた)
 
 ## 実物と違いうる点
 

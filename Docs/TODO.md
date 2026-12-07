@@ -5,9 +5,26 @@
 ## 1. 実物の Salesforce で確かめる
 
 2026-12-07 に Developer Edition の組織 1 つで T1〜T9 を確かめた (結果は `Docs/RealOrg-TestResults.md`、モックの既定と応答は実物に合わせ済み)。
-残りは `CLAUDE.md` の「まだ確かめていないこと」 (楽観ロックの比べる列・行ロック・2,000 行を超える GROUP BY・トークンの取り直し・サンプル画面を実組織につないだ確認)。
+サンプル画面のうち取引先 (検索・詳細・作成 / 更新 / 削除・ファイル)・フローの実行・集計は、SeleniumTest の実物のテスト (`Live/LiveAccountTest`) で実組織につないで確かめた。
+残り (どれもコネクターは両方の挙動で正しくなる作りなので、確かめるのは「頼っていないこと」の確認):
 
-## 2. 未実装
+- 楽観ロックの比べる列 (`PreconditionUsesSystemModstamp`。LastModifiedDate と SystemModstamp が毎回同じ値で見分けられなかった)・同じ秒の中の別の更新
+- `UNABLE_TO_LOCK_ROW` (行ロック)
+- 2,000 行を超える GROUP BY (`AggregateOverflowReturnsNotDone` / `SmallBatch`)。Developer Edition のデータ容量では作れないので、容量のある組織が要る
+- サンプル画面の取引先責任者・商談 (商談品目の一覧)・納品を実組織につないだ確認 (実物の商談品目は価格表エントリが要る = `Docs/Example.md` の「実物の Salesforce につなぐ」)
+- 応答を失った作成 (外部 ID での照合は下の「外部 ID での upsert」)・大きいファイル (JSON の Base64 の上限)
+
+取り消したトークンでの取り直しは、実物では区別できなかったが確かめない (401 での取り直しは偽の HTTP のテストで確かめている)。
+
+## 2. 既知で直していない点
+
+見つけたが、まだ直していないもの (どれもファイルのフィールド・列 `Files` の周辺)。
+
+- 写す元に実の Id がある新しいレコードへ、ファイルの一覧の値を `SetData` したときの扱い (今は新しいレコードに読んだ一覧を入れると空として扱う = `SalesforceFilesField.SetCurrent`)
+- 新しいレコードに、外す (`Remove`) を含む変更の値で作成すると InvalidRequest になる (作成は Add だけを受け付ける)
+- 件数の集計で列 `Files` を指定しても断らない (`Count` は列を見ないので、今の動作のまま)
+
+## 3. 未実装
 
 第 1 版では作らないもの。作るときの要求の形は回答の節に実例がある。
 
@@ -19,7 +36,7 @@ discovery は `https://<My Domain>/.well-known/openid-configuration`、ブラウ
 
 ### ファイル (Salesforce Files) の残り (問 37)
 
-一覧・追加・ダウンロード・関連付けを外す、は実装済み (`CLAUDE.md` の「ファイル (Salesforce Files)」)。残っているもの:
+一覧・追加・ダウンロード・関連付けを外す、は実装済み (`CLAUDE.md` の「ファイル (Salesforce Files)」)。未実装のもの:
 
 - 大きいファイルの追加: 今は JSON の本文の Base64 (回答では 37.5 MB まで) で送る。それより大きいファイルは multipart が要る
 - ファイルそのものの削除 (`DELETE sobjects/ContentDocument/{Id}`): 今は関連付け (`ContentDocumentLink`) を外すだけで、ファイルは Salesforce に残る
