@@ -1,0 +1,35 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<Flow xmlns="http://soap.sforce.com/2006/04/metadata">
+<apiVersion>65.0</apiVersion>
+<assignments>
+<name>Stamp</name>
+<label>Stamp</label>
+<locationX>0</locationX>
+<locationY>0</locationY>
+<assignmentItems>
+<assignToReference>Message</assignToReference>
+<operator>Add</operator>
+<value>
+<stringValue> (done)</stringValue>
+</value>
+</assignmentItems>
+</assignments>
+<interviewLabel>CLB_Stamp {!$Flow.CurrentDateTime}</interviewLabel>
+<label>CLB_Stamp</label>
+<processType>AutoLaunchedFlow</processType>
+<start>
+<locationX>0</locationX>
+<locationY>0</locationY>
+<connector>
+<targetReference>Stamp</targetReference>
+</connector>
+</start>
+<status>Active</status>
+<variables>
+<name>Message</name>
+<dataType>String</dataType>
+<isCollection>false</isCollection>
+<isInput>true</isInput>
+<isOutput>true</isOutput>
+</variables>
+</Flow>

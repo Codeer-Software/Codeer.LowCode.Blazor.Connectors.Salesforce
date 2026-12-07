@@ -140,8 +140,9 @@ namespace Codeer.LowCode.Blazor.Connectors.Salesforce.Test
         public async Task 無いフローは保存の失敗になる(string name)
         {
             var (_, result) = await RunAsync(ActionModule(name));
-            Assert.That(result.ExceptionMessage, Does.Contain("NOT_FOUND"));
-            Assert.That(FindSalesforceException(result.Exception)!.Kind, Is.EqualTo(SalesforceErrorKind.NotFound));
+            //実物と同じく 400 の結果 (MISSING_RECORD) が返る
+            Assert.That(result.ExceptionMessage, Does.Contain("Action name not found").And.Contain("MISSING_RECORD"));
+            Assert.That(FindSalesforceException(result.Exception)!.Kind, Is.EqualTo(SalesforceErrorKind.InvalidRequest));
             Assert.That(ActionRequests, Has.Count.EqualTo(1));
         }
 

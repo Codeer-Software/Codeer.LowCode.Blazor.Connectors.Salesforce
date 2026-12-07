@@ -1,0 +1,76 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<CustomObject xmlns="http://soap.sforce.com/2006/04/metadata">
+<deploymentStatus>Deployed</deploymentStatus>
+<fields>
+<fullName>Num__c</fullName>
+<label>数値</label>
+<precision>18</precision>
+<scale>2</scale>
+<type>Number</type>
+</fields>
+<fields>
+<fullName>Required__c</fullName>
+<label>必須</label>
+<length>50</length>
+<required>true</required>
+<type>Text</type>
+</fields>
+<fields>
+<fullName>ExtKey__c</fullName>
+<caseSensitive>false</caseSensitive>
+<externalId>true</externalId>
+<label>外部キー</label>
+<length>50</length>
+<type>Text</type>
+<unique>true</unique>
+</fields>
+<fields>
+<fullName>Short__c</fullName>
+<label>短い</label>
+<length>5</length>
+<type>Text</type>
+</fields>
+<fields>
+<fullName>RestrictedPick__c</fullName>
+<label>制限つき選択</label>
+<type>Picklist</type>
+<valueSet>
+<restricted>true</restricted>
+<valueSetDefinition>
+<sorted>false</sorted>
+<value>
+<fullName>X</fullName>
+<default>false</default>
+<label>X</label>
+</value>
+<value>
+<fullName>Y</fullName>
+<default>false</default>
+<label>Y</label>
+</value>
+</valueSetDefinition>
+</valueSet>
+</fields>
+<fields>
+<fullName>Formula__c</fullName>
+<formula>Num__c * 2</formula>
+<label>数式</label>
+<precision>18</precision>
+<scale>2</scale>
+<type>Number</type>
+</fields>
+<label>CLB 書き込みテスト</label>
+<nameField>
+<label>名前</label>
+<type>Text</type>
+</nameField>
+<pluralLabel>CLB 書き込みテスト</pluralLabel>
+<sharingModel>ReadWrite</sharingModel>
+<validationRules>
+<fullName>NumMustNotBeNegative</fullName>
+<active>true</active>
+<errorConditionFormula>Num__c &lt; 0</errorConditionFormula>
+<errorDisplayField>Num__c</errorDisplayField>
+<errorMessage>Num must not be negative</errorMessage>
+</validationRules>
+</CustomObject>

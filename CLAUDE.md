@@ -244,11 +244,11 @@ GROUP BY の無い集計で行が 0 件のとき、0 行の応答と「件数 0 
 | `EmptyAggregateReturnsNoRow` | GROUP BY なしの集計で行が無いとき 0 行か (1 行) | どちらも件数 0・値は空 |
 | `DateTimeSuffixZ` | 日時が `Z` か (`+0000`) | どちらも読む |
 | `SmallBatch` | 1 回の応答の行数 (2000) | 続きは `done` だけで判断 |
-| `NullsLastIgnoredOnParentField` | 親の項目の並びで親の無い行が先頭に来るか (来る) | 親の無い行を別の照会にする |
+| `NullsLastIgnoredOnParentField` | 親の項目の並びで親の無い行が先頭に来るか (来ない。実物) | 親の無い行を別の照会にする |
 | `AggregateOverflowReturnsNotDone` | GROUP BY が 1 回の応答を超えたとき最初の分を返すか (最初から 400) | どちらもメモリでの集計に切り替える |
 | `PreconditionUsesSystemModstamp` | `If-Unmodified-Since` と比べる列 (`LastModifiedDate`) | 両方の遅いほうを送る |
-| `ExponentNumbers` | 大きな数を指数表記で返すか (返さない) | JSON の字句から読む |
-| `GroupByCaseSensitive` | GROUP BY が大文字小文字だけ違う値を別のグループにするか (1 つにまとめる) | 読んだグループを自分の規則でまとめ直す。平均・重複なしの件数は行から集計し直す |
+| `ExponentNumbers` | 大きな数を指数表記で返すか (返す。実物) | JSON の字句から読む |
+| `GroupByCaseSensitive` | GROUP BY が大文字小文字だけ違う値を別のグループにするか (別のグループ。実物の ja_JP。en_US は 1 つ) | 読んだグループを自分の規則でまとめ直す。平均・重複なしの件数は行から集計し直す |
 | `NotEqualMatchesMissingParent` | 親の無い行で、親の項目の `!= null` / `!= 値` が合うか (合わない) | 「空でない」には空にできる参照の全部の段の `!= null` も書く |
 
 ## 決めてあること
@@ -275,93 +275,34 @@ GROUP BY の無い集計で行が 0 件のとき、0 行の応答と「件数 0 
 - モックの既定に合わせたコードを書かない (切り替えの両側で同じ結果になること)
 - 利用者向けの文書 (README・Docs) は日本語。会社名の表記は Codeer
 
-## 未検証 (実物で確かめる項目)
+## 実物での確認 (2026-12-07)
 
-**実物の Salesforce 組織では 1 つも確かめていない。** テストの相手は HTTP の偽物とモックだけ。
-下の T1〜T7 は `Docs/05-Salesforce-Research-Answers.md` の検証の表の番号 (T8・T9 は後から足したもの)。Developer Edition (または Sandbox) に連携用のユーザーと外部クライアントアプリケーションを作り、1 つの条件を 1 要求で送って結果を記録する。
-結果は `Docs/SalesforceMock.md` (実物と同じとは限らない点・切り替えの既定) とコネクターに反映する。
+Developer Edition の組織 1 つ (API 68.0・連携ユーザーは Salesforce Integration ライセンス・ロケール ja_JP と en_US) で、T1〜T9 を確かめた。
+**結果は `Docs/RealOrg-TestResults.md`** (1 条件 1 要求で記録した Salesforce の挙動と、コネクターの公開の口を実組織に当てた結果)。
+番号の T1〜T7 は `Docs/05-Salesforce-Research-Answers.md` の検証の表の番号 (T8 フロー・Apex、T9 ファイルは後から足したもの)。
 
-### T1 否定と空の値
+- 切り替えの既定は、実物と逆だった `NullsLastIgnoredOnParentField`・`ExponentNumbers`・`GroupByCaseSensitive` を実物に合わせた。コネクターはどちらの側でも正しい結果だった
+- 実物と違ったモックの応答 (無い名前のアクション・412 のエラーコード・版の作成の Base64 の誤り・複数選択の重複・VersionData の Content-Type) は実物に合わせた
+- 照合は連携ユーザーのロケールで変わる (ja_JP は `=` / `LIKE` が英字の全角・半角を区別せず、GROUP BY がかな・全角半角を 1 つにまとめる。en_US は区別する)。
+  ja_JP では集計のグループの件数と条件で絞った件数が合わないことがある。コネクターでは直さず README に制限として書いた (メモリでの集計し直しは `MaxRows` を超える集計を壊し、ロケールごとの照合も再現できないため)
+- 実物で確かめるときは、連携ユーザーにオブジェクトの権限と**項目の権限**が要る (無い項目は describe に出ない・無いオブジェクトは一覧に出ない。フローも連携ユーザーの項目の権限で動く)
 
-- 頼っていること: `F = null` / `F != null` が空の行の判定になること。否定を `(F != null AND ...)` / `(F = null OR ...)` で書けば、`!=` / `NOT IN` / `NOT ... LIKE` が空の行を返すかによらず結果が決まること
-- 確かめ方: 空にできる文字の項目に null・`x`・`xy`・`y`・`z` の 5 行。`F != 'x'`・`F NOT IN ('x','y')`・`(NOT F LIKE '%x%')`・`F = null`・`F = ''` を別々の要求で送り、返る Id の集合を記録する。
-  加えてコネクターの書く形 (`(F != null AND F != 'x')` など) を送り、本体の約束 (空の行は否定にも合わない) どおりかを見る。空の文字で作成・更新した値が null として読めるかも見る
-- 違ったら: `NegationMatchesNull` の既定を合わせる。`F = ''` が空の行に合わないなら空の判定の書き方を見直す
+### まだ確かめていないこと
 
-### T2 照合・Id・型の誤り
-
-- 頼っていること: メモリでの突き合わせと GROUP BY のまとめ直しで、文字は大文字小文字を区別しない (Id と caseSensitive の項目は区別する)。Id・参照の列どうしと、Id・参照の列と条件の値は 18 桁にそろえて突き合わせる (15 桁の値は標準の方式で 18 桁に直す。
-  条件に 15 桁の Id を書いても Salesforce が同じ行に合わせること)。文字の列に入れた Id は 18 桁のものだけを Id として扱う (文字の列の比較が大文字小文字を区別しないこと)。列の種類で書けない値は送らない
-- 確かめ方: ja_JP と en_US の実行ユーザーで、A/a・全角半角・かなの違い・濁点の合成・絵文字を通常と一意のテキストで `=` と LIKE と GROUP BY に当てる。
-  同じ行の 15 桁・18 桁・大文字小文字を変えた Id で `Id = ` と参照の項目の条件を送る。数の列に文字・日付の列に日時などの型の誤り、指数表記の数、ミリ秒つきの日時を 1 条件 1 要求で送る
-- 違ったら: 照合の規則 (`SoqlExecutor` の突き合わせ・まとめ直し) とモックの比較・`GroupByCaseSensitive` の既定を合わせる。メモリでの並び (序数) と Salesforce の並び (ロケールの照合) が違う点は README に書く
-
-### T3 複数選択リストとチェックボックスの書き込み
-
-- 頼っていること: 複数選択リストを `a;b` の文字で読み書き・等しいで比べられること。作成で null のチェックボックスを送らない (既定値)・更新で null を false にすること
-- 確かめ方: `a`・`b`・`a;b`・`a;b;c`・空の行と、逆順 `b;a` で書いた行を用意して読み、`=` の比較と LIKE / IN が断られるかを記録する。チェックボックスの作成 / 更新で、省略・null・空の文字・false を別々に送る
-- 違ったら: 保存時の値の並び (モックは定義の順に並べ替える) と比較の扱いを合わせる
-
-### T4 親のドット記法・反結合・件数
-
-- 頼っていること: 親の無い行で関係のキーが省かれても `null` でも読めること。親の項目の並びを 2 つの照会に分ければ空の位置が決まること (空の側の `Account.X = null` が親の無い行にも合うこと = 調査回答の問 10 の公式例)。反結合 `Id NOT IN (SELECT 参照 FROM 子 WHERE 参照 != null)` が Id を外の列にする形で正しいこと。
-  半結合を含む条件でも `SELECT COUNT()` が数えられること
-- 確かめ方: 取引先 A・B と、親なし / A / B の取引先責任者 (可能なら親なしの商談)。`SELECT Id, Account.Name FROM Contact` の応答の形、`Account.Name = null` / `!= 'x'`、親の項目での `ASC NULLS FIRST` / `DESC NULLS LAST`、
-  反結合 (右辺に空が混ざる場合と混ざらない場合を分ける)、外側を `COUNT()` にした半結合・反結合、OR の下・入れ子の副照会が断られることを個別に送る
-- 違ったら: `OmitNullParent` / `NullsLastIgnoredOnParentField` / `AntiJoinMatchesNullLeft` の既定を合わせる
-
-### T5 件数・集計
-
-- 頼っていること: 件数は `COUNT()` の `totalSize` (LIMIT つきの照会の `totalSize` は返した行数)。行数は `COUNT(Id)`。GROUP BY なしの空の集計が 0 行でも 1 行でも同じ結果。
-  GROUP BY の結果が 1 回の応答に収まらなければ (続きがある・断られる) メモリで集計し直せること。`DAY_ONLY` / `HOUR_IN_DAY` が UTC の日と時を返すこと
-- 確かめ方: 同じ 3 行に `LIMIT 2` の照会・`COUNT()`・`COUNT(Id)` を送り `totalSize` を記録する。合う行の無い条件で GROUP BY なし / あり、全部空の列でも同じ照会を送る。
-  2,001 通りの組を作れるなら 2,000 の境界 (またはバッチの行数を小さくして) の応答を記録する。UTC 15:00 の前後の日時で `DAY_ONLY` / `HOUR_IN_DAY` と `DAY_ONLY(convertTimezone(...))` を比べる
-- 違ったら: `CountRecordsNull` / `EmptyAggregateReturnsNoRow` / `AggregateOverflowReturnsNotDone` / `SmallBatch` の既定と、期間の軸の読み方を合わせる
-
-### T6 認証とメタ情報
-
-- 頼っていること: 版の一覧に設定の版があること。sobjects の一覧の属性で省略時の選び方ができること。composite/batch で describe を 25 件ずつ読めること。
-  トークンの失敗が Authentication になること。失効したトークンは 401 で、取り直して 1 回送り直せば通ること。`instance_url` が My Domain (または `*.salesforce.com`) であること
-- 確かめ方: 連携用のユーザーで versions・sobjects・各 describe を読み、選び方の段ごとのオブジェクトの数を記録する。誤った ClientId・誤った秘密・フローが無効・Run As 未設定を別々に作り、トークンの応答 (状態・`error`) を記録する。
-  トークンを失効させてから照会を送る
-- 違ったら: 選び方の条件・エラーの文言と分類を直す
-
-### T7 書き込み
-
-- 頼っていること: 作成は 201 + `id`、更新・削除は 204。無い行 / ごみ箱の行への更新・削除が 404 (`NOT_FOUND` / `ENTITY_IS_DELETED`。404 でなければ「行が無い」とは扱わず、エラーにする)。行ロックが `UNABLE_TO_LOCK_ROW` で、実行されていないこと。
-  `If-Unmodified-Since` に読んだ後の時刻より前を送れば、その後の更新を 412 で弾くこと。必須・一意・長さ・制限つき選択リスト・入力規則の誤りが 400 であること
-- 確かめ方: 専用のカスタムオブジェクトに必須・一意の外部 ID・長さ・入力規則・制限つき選択リスト・数式を用意し、1 回に 1 つの誤りだけを起こしてエラーコードを記録する。
-  無い Id とごみ箱の Id への更新・削除を別々に送る。2 つのセッションで、読んだのと違う秒・同じ秒の更新の後に `If-Unmodified-Since` つきの PATCH を送り、比べる列 (`LastModifiedDate` / `SystemModstamp`) を確かめる。
-  応答を読み捨てた作成の後、外部 ID で読んで作られた数を確かめる
-- 違ったら: `PreconditionUsesSystemModstamp` の既定・エラーの分類 (`SalesforceConnection` のエラーコードでの分岐)・モックが決めたエラー (`Docs/SalesforceMock.md`) を直す
-
-### T8 フロー・呼び出し可能 Apex の実行
-
-- 頼っていること: クライアント資格情報フローの連携用のユーザーで、自動起動フロー (`POST actions/custom/flow/{API 名}`) と呼び出し可能 Apex (`actions/custom/apex/{クラス名}`) を実行できること。
-  応答が `[{"isSuccess", "outputValues", "errors":[{"statusCode","message"}]}]` の配列で、成功は 200・失敗は 400 + `isSuccess` false であること。無い名前が 404 であること。Apex の戻り値が `outputValues.output` に入ること。出力の日時の形は確かめていない (文字で返る前提。`Z` つきか `+0000` か・日付だけの値の形)
-- 確かめ方: 入力と出力の変数を公開した自動起動フロー (正常に終わるものと、決定の要素で失敗するもの) と、`@InvocableMethod` の Apex クラスを用意する。連携用のユーザーに「フローを実行」の権限が無い場合・Apex クラスへのアクセスが無い場合・無い名前・入力の型の誤り (数の変数に文字) を別々に送り、ステータスと本文を記録する
-- 違ったら: `SalesforceConnection.InvokeActionAsync` の応答の読み解き・エラーの分類と、モックのアクション (`MockSalesforce.Actions.cs`) を合わせる
-
-### T9 ファイル (Salesforce Files)
-
-- 頼っていること: 連携用のユーザーで `ContentDocumentLink` を describe でき、`LinkedEntityId.referenceTo` にファイルを付けられるオブジェクトが並ぶこと。
-  `ContentDocumentLink` の照会が `LinkedEntityId IN (Id, ...)` と `LinkedEntityId = 'Id'` の条件で通り、親のドット記法 (`ContentDocument.Title` など) を読めること。
-  クライアント資格情報フローのユーザーで `POST sobjects/ContentVersion` (JSON の Base64・`FirstPublishLocationId`) が 201 + `id` を返し、レコードとの関連付けができること。`GET sobjects/ContentVersion/{Id}/VersionData` で中身のバイト列を読めること。
-  `DELETE sobjects/ContentDocumentLink/{Id}` が 204 で、関連付けだけが消えること
-- 確かめ方: 取引先 1 件に画面から 1 つ・API から 1 つファイルを付け、describe (`referenceTo` の中身と数)・2 つの照会 (IN の Id を 1 個 / 複数 / 200 個超)・条件なしの照会が断られる文言・版の作成の応答・VersionData の応答 (Content-Type)・関連付けの削除の応答を記録する。
-  拡張子つきの Title (`a.txt` の Title が `a` か `a.txt` か)・拡張子の無いファイル・日本語の名前・ほかのユーザーが付けたファイル (連携用のユーザーに見えるか)・ファイルを足した後の親の `SystemModstamp` / `LastModifiedDate` が動くかも見る
-- 違ったら: `SalesforceConnection` の describe の読み方 (付けられるオブジェクトの決め方)・`SalesforceFiles` の照会と名前の作り方・モックの制約 (`SoqlEngine.CheckLinkFilter`) と `MockSalesforce.Files.cs` を合わせる。
-  親の最終更新日時が動くなら、楽観ロックつきのモジュールでファイルを足した直後の保存が弾かれるので README に書く
+- `PreconditionUsesSystemModstamp` (LastModifiedDate と SystemModstamp が毎回同じ値だった)・同じ秒の中の別の更新・`UNABLE_TO_LOCK_ROW`
+- `AggregateOverflowReturnsNotDone` / `SmallBatch` (2,000 行を超える組。Developer Edition のデータ容量では作れない)
+- 取り消したトークンでの取り直し (画面からセッションを取り消しても照会は失敗しなかったが、取り直したのか取り消しが効かなかったのかは分けられていない)
+- 応答を失った作成 (外部 ID での照合は TODO)・大きいファイル (JSON の Base64 の上限)
+- サンプル画面 (Example) を実組織につないだ確認
 
 ## 実物と違いうる点
 
-- 上の切り替えの既定 (資料から推定した側)。コネクターはどちらの側でも同じ結果になるよう作ってあるが、どちらの側にも無い第 3 の挙動 (エラーで断る・別の形の応答) だった場合はモックでは見つからない
-- エラーコード: `ENTITY_IS_DELETED` (ごみ箱の行) と `UNABLE_TO_LOCK_ROW` は資料に実例が無く、モックが決めたもの。コネクターはこの 2 つと `NOT_FOUND`・`REQUEST_LIMIT_EXCEEDED` で分類を変えている
-- 文字の照合: モックは大文字小文字を区別しない序数比較。実物は実行ユーザーのロケールの照合 (全角半角・かなの扱いが違いうる)。メモリでの突き合わせ・並びもモックと同じ規則
-- 日の区切り: `DAY_ONLY` / `HOUR_IN_DAY` を UTC として扱っている
-- 楽観ロック: 秒での比較・`If-Unmodified-Since` と比べる列
+- 切り替えの既定は実物 (Developer Edition の 1 組織) に合わせたが、組織の設定・版・ロケールで違いうる。コネクターはどちらの側でも同じ結果になるよう作ってあるが、どちらの側にも無い第 3 の挙動はモックでは見つからない
+- エラーコード: `ENTITY_IS_DELETED`・`NOT_FOUND` は実物で確かめた。`UNABLE_TO_LOCK_ROW`・`REQUEST_LIMIT_EXCEEDED` は資料から決めたもの。コネクターはこれらで分類を変えている
+- 文字の照合: モックは大文字小文字を区別しない序数比較。実物は連携ユーザーのロケールの照合 (上のとおり)。メモリでの突き合わせ・並びもモックと同じ規則
+- 日の区切り: `DAY_ONLY` / `HOUR_IN_DAY` は UTC (実物で確かめた)
 - モックに無いもの: トランザクション・共有ルール・項目レベルセキュリティ・入力規則・トリガー・ワークフロー・ごみ箱と復元・要求数の上限・複数通貨。数式は 3 種類だけ
 - 版の一覧・トークンの応答の付随する値、`nextRecordsUrl` の locator の形はモック独自
-- アクション (フロー・Apex) の応答の形・エラーの `statusCode`・無い名前の 404 は資料の例から決めたもの。モックのアクションは決まった 5 つの名前だけで、フローの中身 (権限・入力の型の確かめ) は無い
-- ファイル: `ContentDocumentLink` の describe の `referenceTo`・照会の制約の正確な形 (モックは「最外か AND の中に LinkedEntityId / ContentDocumentId の = / IN がある」だけを見る)・IN に書ける Id の数・版の作成のエラーコードは資料から決めたもの。
+- アクション: モックは決まった 5 つの名前だけで、フローの中身 (権限・入力の型の確かめ) は無い。実物の失敗の `statusCode` はフローの中で起きたエラーのコード。実物のフローの出力の日付は日時の形 (`...T00:00:00.000+0000`)
+- ファイル: モックの `ContentDocumentLink` の照会の制約は「最外か AND の中に LinkedEntityId / ContentDocumentId の = / IN がある」だけを見る (実物の文言は同じ)。
   モックにはファイルの共有 (見える範囲)・大きさの上限・版の履歴が無い。JSON の Base64 で送れる大きさの上限 (大きいファイルは multipart が要る) は確かめていない

@@ -117,7 +117,7 @@ D = `/services/data/v68.0` (版はデータのファイルの `apiVersion`)。�
 | `DELETE D/sobjects/X/{Id}` | 削除 (204) |
 | `POST D/actions/custom/flow/{名前}` / `POST D/actions/custom/apex/{名前}` | フロー・呼び出し可能 Apex の実行 (下の「アクション」) |
 | `POST D/sobjects/ContentVersion` | ファイルの版の作成 (下の「ファイル」) |
-| `GET D/sobjects/ContentVersion/{Id}/VersionData` | ファイルの中身 (`application/octet-stream`) |
+| `GET D/sobjects/ContentVersion/{Id}/VersionData` | ファイルの中身 (`application/octetstream`。実物と同じ綴り) |
 
 URI が 16,384 バイトを超えると 414 (HTML)、URI とヘッダーの合計が超えると 431 です。
 
@@ -130,12 +130,13 @@ URI が 16,384 バイトを超えると 414 (HTML)、URI とヘッダーの合�
 | `flow/Echo` | 入力の項目をそのまま `outputValues` に返す |
 | `flow/Stamp` | 入力の項目を `outputValues` に返す。文字の値には末尾に ` (done)` を付ける (入力と違う値が返るので、入出力の変数の書き戻しを確かめられる) |
 | `flow/CountAccounts` | 取引先の数を `outputValues.Count` に返す。入力 `Industry` に値があれば、業種がそれと同じ行だけ (大文字小文字を区別しない) |
-| `flow/Fail` | 失敗 (400・`isSuccess` false・`errors[0]` は `FLOW_ELEMENT_ERROR` "An error occurred at element MyDecision (Decision).") |
+| `flow/Fail` | 失敗 (400・`isSuccess` false・`errors[0]` は `FLOW_ELEMENT_ERROR` "An error occurred at element MyDecision (Decision).")。実物の `statusCode` はフローの中で起きたエラーのコード (確かめた例: `REQUIRED_FIELD_MISSING`・`INVALID_FIELD`・権限が無いときの `UNKNOWN_EXCEPTION`) |
 | `apex/Greeting` | 入力 `name` から `"Hello, {name}"` を `outputValues.output` (Apex の戻り値) に返す |
 
 - 本文は `{"inputs":[{...}]}` で、要素は 1 つ (コネクターは 1 回に 1 つだけ送る)。ほかの形は 400 `MALFORMED_QUERY`、JSON でなければ 400 `JSON_PARSER_ERROR`、application/json でなければ 415
 - 成功は 200 で結果の配列 (要素 1 つ: `actionName`・`errors` (null)・`invocationId`・`isSuccess`・`outcome`・`outputValues`・`sortOrder`・`version`)。フローの `outputValues` には `Flow__InterviewGuid` と `Flow__InterviewStatus` (`Finished`) も入ります
-- 上に無い名前は 404 `NOT_FOUND`。POST 以外は 405
+- 上に無い名前は 400 の結果 (`isSuccess` false・`errors[0]` は `MISSING_RECORD` "Action name not found: 名前"・`outputValues` null。実物と同じ)。POST 以外は 405
+- `sortOrder` はフローが -1・Apex が 0 (実物と同じ)
 
 ## ファイル (Salesforce Files)
 
@@ -183,12 +184,12 @@ URI が 16,384 バイトを超えると 414 (HTML)、URI とヘッダーの合�
 | `EmptyAggregateReturnsNoRow` | false | GROUP BY の無い集計で対象が 0 行のとき 1 行 (COUNT 0・ほか null) か 0 行か。SQL と同じ 1 行を既定に |
 | `DateTimeSuffixZ` | false | datetime を `...000+0000` で返すか `...000Z` で返すか。公開のレコード例は `+0000` |
 | `SmallBatch` | 2000 | 1 回の応答の行数 (Reversed は 5)。実物の既定のバッチ |
-| `NullsLastIgnoredOnParentField` | true | 親のドット記法の列の並びで、親の無い行が NULLS LAST でも先頭に来るか。資料に「明示した NULLS LAST も効かない」例がある |
+| `NullsLastIgnoredOnParentField` | false | 親のドット記法の列の並びで、親の無い行が NULLS LAST でも先頭に来るか。資料に「明示した NULLS LAST も効かない」例があるが、実物 (Developer Edition) では NULLS FIRST / LAST が効いた |
 | `AggregateOverflowReturnsNotDone` | false | GROUP BY の結果がバッチを超えたとき、最初から 400 `EXCEEDED_ID_LIMIT` か、最初の分を `done: false` で返して続きで 400 か |
 | `PreconditionUsesSystemModstamp` | false | `If-Unmodified-Since` と比べる列が LastModifiedDate か SystemModstamp か。資料は「最終変更日時」 |
-| `ExponentNumbers` | false | double / currency / percent の 1,000 万以上の値を `1.39E8` のような指数表記で返すか |
+| `ExponentNumbers` | true | double / currency / percent の 1,000 万以上の値を `1.39E8` のような指数表記で返すか。実物は 12345678901234.5 を `1.23456789012345E13` で返した |
 | `NotEqualMatchesMissingParent` | false | 親の無い行 (ドット記法のどこかの段の参照が空) で、親の項目の `!= null` と `!= 値` が合うか。false なら親の項目は null の値として扱う (`!= null` は合わない・`!= 値` は `NegationMatchesNull` のとおり) |
-| `GroupByCaseSensitive` | false | GROUP BY が、大文字小文字を区別しない文字の項目の大文字小文字だけ違う値 (`Prospect` と `prospect`) を別のグループにするか。WHERE の比較と同じ規則 (1 つのグループ) を既定に |
+| `GroupByCaseSensitive` | true | GROUP BY が、大文字小文字を区別しない文字の項目の大文字小文字だけ違う値 (`Prospect` と `prospect`) を別のグループにするか。実物は連携ユーザーのロケールで変わり、ja_JP では別のグループ・en_US では 1 つのグループだった。ja_JP を既定に |
 
 ## データのファイル (mock-data.json)
 
@@ -235,9 +236,11 @@ URI が 16,384 バイトを超えると 414 (HTML)、URI とヘッダーの合�
 ## 実物と同じとは限らない点
 
 - データはメモリだけ。トランザクション・共有ルール・項目レベルセキュリティ・入力規則・トリガー・ワークフローはありません
-- 文字の比較は大文字小文字を区別しない序数比較です (実物は実行ユーザーのロケールの照合順)。Id と caseSensitive の項目は区別します。全角半角・かなの違いは区別します
+- 文字の比較は大文字小文字を区別しない序数比較です。Id と caseSensitive の項目は区別します。全角半角・かなの違いは区別します。
+  実物は連携ユーザーのロケールの照合で、ja_JP では `=` / `LIKE` が英字の全角・半角を区別せず、GROUP BY がひらがな・カタカナ・半角カナ・英字の全角半角を 1 つのグループにまとめます (モックにはありません)。
+  確かめた結果は [RealOrg-TestResults.md](RealOrg-TestResults.md) の T2
 - 並びの null は既定で先頭 (ASC)・末尾 (DESC)。同じ値の行は作った順
-- 複数選択は、保存時に定義の順に並べ替えて重複を除きます
+- 複数選択は、保存時に定義の順に並べ替え、値の前後の空白を除きます。重複は残します (実物と同じ)。比べるときは重複を除いて比べます (実物で `a;a` と `a` が等しいかは確かめていません)
 - 削除: nillable な参照は空にし、必須の参照 (主従) の子は一緒に消します。実物の「参照の削除を制限」などの設定はありません。ごみ箱・復元・`ENTITY_IS_DELETED` の期限もありません
 - 数式は 3 種類だけで、計算はその都度 (scale で丸め)。AVG は decimal で計算します
 - 自動の時刻は秒で切り捨て、`If-Unmodified-Since` は秒で比べます
@@ -248,26 +251,29 @@ URI が 16,384 バイトを超えると 414 (HTML)、URI とヘッダーの合�
 - 応答の `nextRecordsUrl` の locator は `01gMOCK` で始まるモック独自の形です。期限はありません
 - ファイル: 共有 (誰に見えるか)・大きさの上限・版の履歴はありません。`ContentDocumentLink` の照会の制約は、上に書いた形だけを見ます (実物の制約の正確な形は確かめていません)。
   ファイルを足しても親のレコードの最終更新日時は動きません
-- アクションは決まった 5 つの名前だけです。フローの実行の権限・Apex クラスへのアクセス・入力の変数の型の確かめはありません。失敗の応答の形・無い名前の 404 は公式の例から決めたものです
+- アクションは決まった 5 つの名前だけです。フローの実行の権限・Apex クラスへのアクセス・入力の変数の型の確かめはありません。
+  実物の、アクセスの無い Apex クラスは結果の配列ではなくエラーの封筒 (400 `INSUFFICIENT_ACCESS`)、「フローを実行」の権限が無いときは結果 (400 `UNKNOWN_EXCEPTION`) です。
+  実物のフローの出力の日付は `2026-12-07T00:00:00.000+0000` と日時の形で返ります (モックは入力をそのまま返すだけ)
 
 ## モックが決めたエラー
 
 資料に実例が無く、エラーコードや文言をモックが決めたものです。コネクターはエラーコード・文言の細部に頼らない作りにしてください。
+「(実物)」を付けた行は、実物 (Developer Edition) で同じエラーコードを確かめたものです (文言は実物では連携ユーザーの言語になります)。
 
 | 場面 | 状態 | errorCode / 文言 |
 |---|---|---|
-| 作成・更新の boolean に null | 400 | `INVALID_TYPE_ON_FIELD_IN_RECORD` "ラベル: value not of required type: null" |
-| 本文の JSON の型の違い・同じキー 2 回 | 400 | `JSON_PARSER_ERROR` |
+| 作成・更新の boolean に null (実物) | 400 | `INVALID_TYPE_ON_FIELD_IN_RECORD` "ラベル: value not of required type: null" |
+| 本文の JSON の型の違い・同じキー 2 回 (型の違いは実物) | 400 | `JSON_PARSER_ERROR` |
 | 本文が application/json でない | 415 | `UNSUPPORTED_MEDIA_TYPE` |
 | 書き込みのできないオブジェクト | 400 | `INVALID_TYPE_FOR_OPERATION` |
 | 本文に Id | 400 | `INVALID_FIELD` "The Id field should not be specified in the sobject data." |
-| 知らない項目 (書き込み) | 400 | `INVALID_FIELD` "No such column 'X' on sobject of type Y" |
-| 書けない項目 | 400 | `INVALID_FIELD_FOR_INSERT_UPDATE` (fields に全部) |
+| 知らない項目 (書き込み) (実物) | 400 | `INVALID_FIELD` "No such column 'X' on sobject of type Y" |
+| 書けない項目 (実物) | 400 | `INVALID_FIELD_FOR_INSERT_UPDATE` (fields に全部) |
 | 参照先の型違い / 参照先が無い | 400 | `FIELD_INTEGRITY_EXCEPTION` / `INVALID_CROSS_REFERENCE_KEY` |
-| 消した行への PATCH / DELETE | 404 | `ENTITY_IS_DELETED` "entity is deleted" |
+| 消した行への PATCH / DELETE (実物) | 404 | `ENTITY_IS_DELETED` "entity is deleted" |
 | 行ロック | 400 | `UNABLE_TO_LOCK_ROW` "unable to obtain exclusive access to this record or 1 records: Id" |
 | `If-Unmodified-Since` の形の誤り | 400 | `INVALID_HEADER_TYPE` |
-| `If-Unmodified-Since` より後に変更済み | 412 | `PRECONDITION_FAILED` "The requested resource has been modified since the time specified in the If-Unmodified-Since header." |
+| `If-Unmodified-Since` より後に変更済み (実物) | 412 | `ENTITY_FAILED_IFLASTMODIFIED_ON_UPDATE` "entity failed If-Unmodified-Since test on update" |
 | composite/batch が空・26 件以上 | 400 | `INVALID_BATCH_REQUEST` |
 | haltOnError で止めた後の要求 | 412 (各結果) | `BATCH_PROCESSING_HALTED` "Batch processing halted per request" |
 | describe の失敗 (`FailDescribe`) | 403 / 404 / ほか | `INSUFFICIENT_ACCESS_OR_READONLY` / `NOT_FOUND` / `UNKNOWN_EXCEPTION` |
@@ -275,15 +281,15 @@ URI が 16,384 バイトを超えると 414 (HTML)、URI とヘッダーの合�
 | q が空 | 400 | `MALFORMED_QUERY` "A query string has to be specified" |
 | 半結合の制約 (OR / NOT の下・入れ子・3 つ以上・同じオブジェクト・左辺 / 副照会の列) | 400 | `MALFORMED_QUERY` (文言はモック独自の英文) |
 | SELECT の別名を HAVING / ORDER BY に | 400 | `MALFORMED_QUERY` |
-| Id の値の誤り (SOQL) | 400 | `INVALID_QUERY_FILTER_OPERATOR` "invalid ID field: x" |
+| Id の値の誤り (SOQL) (実物) | 400 | `INVALID_QUERY_FILTER_OPERATOR` "invalid ID field: x" |
 | コネクターが出さない形 | 400 | `MALFORMED_QUERY` "Salesforce.Mock does not accept this form (the connector must not send it): ..." |
-| `ContentDocumentLink` の照会に LinkedEntityId / ContentDocumentId の = / IN が無い | 400 | `MALFORMED_QUERY` "Implementation restriction: ContentDocumentLink requires a filter by a single Id on ContentDocumentId or LinkedEntityId using the equals operator or multiple Id's using the IN operator." |
-| 版の作成: `PathOnClient` / `VersionData` が無い・中身が 0 バイト | 400 | `REQUIRED_FIELD_MISSING` "Required fields are missing: [VersionData]" |
-| 版の作成: `VersionData` が Base64 でない・値が文字でない | 400 | `JSON_PARSER_ERROR` |
+| `ContentDocumentLink` の照会に LinkedEntityId / ContentDocumentId の = / IN が無い (実物) | 400 | `MALFORMED_QUERY` "Implementation restriction: ContentDocumentLink requires a filter by a single Id on ContentDocumentId or LinkedEntityId using the equals operator or multiple Id's using the IN operator." |
+| 版の作成: `PathOnClient` / `VersionData` が無い・中身が 0 バイト・`VersionData` が Base64 でない (Base64 でないのは実物) | 400 | `REQUIRED_FIELD_MISSING` "Required fields are missing: [VersionData]" |
+| 版の作成: 値が文字でない | 400 | `JSON_PARSER_ERROR` |
 | 版の作成: `FirstPublishLocationId` が Id の形でない / 無いレコード / ファイルを付けられないオブジェクト | 400 | `MALFORMED_ID` / `INVALID_CROSS_REFERENCE_KEY` / `FIELD_INTEGRITY_EXCEPTION` |
 | 無い版の `VersionData` | 404 | `NOT_FOUND` |
 | トークン: form-urlencoded でない | 400 | `invalid_request` |
-| トークン: grant_type の違い / client_id の違い / secret の違い | 400 | `unsupported_grant_type` / `invalid_client_id` "client identifier invalid" / `invalid_client` "invalid client credentials" |
+| トークン: grant_type の違い / client_id の違い / secret の違い (client_id と secret は実物) | 400 | `unsupported_grant_type` / `invalid_client_id` "client identifier invalid" / `invalid_client` "invalid client credentials" |
 | 414 / 431 | 414 / 431 | HTML のエラーページ |
 | `FailNext` の既定 | 指定 | 401 `INVALID_SESSION_ID`・404 `NOT_FOUND`・503 `SERVER_UNAVAILABLE`・ほか `UNKNOWN_EXCEPTION` ("Injected fault (HTTP n).") |
 | メソッドの違い | 405 | `METHOD_NOT_ALLOWED` (`Allow` ヘッダー付き) |

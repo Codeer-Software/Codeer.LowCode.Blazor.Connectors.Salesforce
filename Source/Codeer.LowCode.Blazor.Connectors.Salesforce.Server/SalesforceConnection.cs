@@ -507,6 +507,8 @@ namespace Codeer.LowCode.Blazor.Connectors.Salesforce.Server
         /// 送り直さない (書き込みと同じ。送ったあと応答を受け取れなかった・5xx・想定外の 2xx は結果不明)。
         /// 成功は HTTP 200 で isSuccess が true のときだけ。isSuccess が false の結果 (200 でも 400 でも) は InvalidRequest (errors[].message・ErrorCode は errors[0].statusCode)。
         /// 結果の配列でない 400 (エラーの封筒) も InvalidRequest (エラーコードによらない)、200 で結果を読めなければ結果不明、404 は NotFound。
+        /// 実物 (Developer Edition) の無い名前は 404 ではなく 400 の結果 (statusCode MISSING_RECORD・"Action name not found: ...") なので InvalidRequest。
+        /// アクセスの無い Apex クラスはエラーの封筒 (INSUFFICIENT_ACCESS)・「フローを実行」の権限が無いときは結果 (UNKNOWN_EXCEPTION) で、どちらも InvalidRequest。
         /// </summary>
         /// <param name="type">flow / apex (呼ぶ側が確かめる)。</param>
         /// <param name="name">フローの API 名・Apex のクラス名 (英数字と _ だけ。呼ぶ側が確かめる)。</param>

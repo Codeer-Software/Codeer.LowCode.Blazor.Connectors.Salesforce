@@ -250,11 +250,12 @@ namespace Salesforce.Mock
             => new(400, "INVALID_OR_NULL_FOR_RESTRICTED_PICKLIST", $"{field.Label}: bad value for restricted picklist field: {value}", field.Name);
 
         /// <summary>
-        /// 複数選択リストの値を「設定の順・重なりなし」にそろえる (モックの決め事。実物の保存の順は未検証)。check なら制限つきのリストの外の値を断る。
+        /// 複数選択リストの値を設定の順にそろえる (値の前後の空白は除く)。check (保存) なら制限つきのリストの外の値を断り、重なりは残す (実物は "a;a" をそのまま保存した)。
+        /// 比べるとき (check でない) は重なりを除く (実物で "a;a" と "a" が等しいかは確かめていない)。
         /// </summary>
         public static string NormalizeMultiPicklist(MockField field, string text, bool check)
         {
-            var parts = text.Split(';').Where(e => e.Length > 0).ToList();
+            var parts = text.Split(';').Select(e => e.Trim()).Where(e => e.Length > 0).ToList();
             if (check && field.RestrictedPicklist)
             {
                 foreach (var p in parts)
@@ -262,12 +263,12 @@ namespace Salesforce.Mock
                     if (!field.PicklistValues.Any(e => e.Active && e.Value == p)) throw BadPicklist(field, p);
                 }
             }
-            var distinct = new List<string>();
+            var values = new List<string>();
             foreach (var p in parts)
             {
-                if (!distinct.Any(e => string.Equals(e, p, StringComparison.OrdinalIgnoreCase))) distinct.Add(p);
+                if (check || !values.Any(e => string.Equals(e, p, StringComparison.OrdinalIgnoreCase))) values.Add(p);
             }
-            return string.Join(";", distinct.Select((v, i) => (v, i)).OrderBy(e => field.PicklistIndex(e.v)).ThenBy(e => e.i).Select(e => e.v));
+            return string.Join(";", values.Select((v, i) => (v, i)).OrderBy(e => field.PicklistIndex(e.v)).ThenBy(e => e.i).Select(e => e.v));
         }
 
         // ---------------------------------------------------------------- 書き込みの値 (テストの .NET の値)

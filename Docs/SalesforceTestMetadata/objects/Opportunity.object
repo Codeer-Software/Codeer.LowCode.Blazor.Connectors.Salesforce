@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<CustomObject xmlns="http://soap.sforce.com/2006/04/metadata">
+<fields>
+<fullName>AmountWithTax__c</fullName>
+<formula>Amount * 1.1</formula>
+<label>税込金額</label>
+<precision>18</precision>
+<scale>0</scale>
+<type>Currency</type>
+</fields>
+</CustomObject>

@@ -1,0 +1,28 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<Package xmlns="http://soap.sforce.com/2006/04/metadata">
+<types>
+<members>Account</members>
+<members>Opportunity</members>
+<members>Delivery__c</members>
+<members>CLBTest__c</members>
+<members>CLBWriteTest__c</members>
+<name>CustomObject</name>
+</types>
+<types>
+<members>Greeting</members>
+<members>CLBNoAccess</members>
+<name>ApexClass</name>
+</types>
+<types>
+<members>CLB_DateOut</members>
+<members>CountAccounts</members>
+<members>CLB_Stamp</members>
+<members>CLB_Fail</members>
+<name>Flow</name>
+</types>
+<types>
+<members>CLB_Connector_Test</members>
+<name>PermissionSet</name>
+</types>
+<version>65.0</version>
+</Package>

@@ -105,7 +105,8 @@ namespace Salesforce.Mock
             }
             catch (FormatException)
             {
-                throw new MockApiException(400, "JSON_PARSER_ERROR", "VersionData: value is not a valid Base64 string");
+                //実物は Base64 でない値を「VersionData が無い」として断った
+                throw new MockApiException(400, "REQUIRED_FIELD_MISSING", "Required fields are missing: [VersionData]", "VersionData");
             }
             if (content.Length == 0) throw new MockApiException(400, "REQUIRED_FIELD_MISSING", "Required fields are missing: [VersionData]", "VersionData");
 
@@ -128,13 +129,14 @@ namespace Salesforce.Mock
             });
         }
 
-        //GET sobjects/ContentVersion/{Id}/VersionData: 中身 (application/octet-stream)
+        //GET sobjects/ContentVersion/{Id}/VersionData: 中身 (application/octetstream)
         MockResponse VersionData(string idText)
         {
             var id = MockValues.NormalizeId(idText) ?? throw MockApiException.NotFound();
             var row = _store.FindRow(id);
             if (row == null || row.Object.Name != VersionObject || !_fileContents.TryGetValue(id, out var content)) throw MockApiException.NotFound();
-            return new MockResponse { Status = 200, BodyBytes = content, ContentType = "application/octet-stream" };
+            //Content-Type は実物と同じ綴り (ハイフンなし)
+            return new MockResponse { Status = 200, BodyBytes = content, ContentType = "application/octetstream" };
         }
 
         // ---------------------------------------------------------------- 初期データ・テスト用

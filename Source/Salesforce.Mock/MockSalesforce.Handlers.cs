@@ -553,7 +553,7 @@ namespace Salesforce.Mock
                     throw new MockApiException(400, "INVALID_HEADER_TYPE", $"Invalid If-Unmodified-Since header: {since} (use the RFC 1123 format)");
                 var field = obj.FindField(Options.PreconditionUsesSystemModstamp ? "SystemModstamp" : "LastModifiedDate");
                 if (field != null && _store.GetValue(row, field) is DateTime modified && modified > DateTime.SpecifyKind(limit, DateTimeKind.Utc))
-                    throw new MockApiException(412, "PRECONDITION_FAILED", "The requested resource has been modified since the time specified in the If-Unmodified-Since header.");
+                    throw new MockApiException(412, "ENTITY_FAILED_IFLASTMODIFIED_ON_UPDATE", "entity failed If-Unmodified-Since test on update");
             }
             var values = ReadValues(obj, request, create: false);
             _store.Update(row, values, MockWriteMode.Api);

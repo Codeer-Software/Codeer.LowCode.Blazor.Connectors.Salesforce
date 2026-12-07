@@ -37,9 +37,9 @@ namespace Salesforce.Mock
 
         /// <summary>
         /// 親のドット記法の列の並びで、親の無い行が NULLS LAST を無視して先頭に来るか (資料に「明示した NULLS LAST も効かない」例がある)。
-        /// 親はあるがその列が null の行には効かない (指定どおり)。既定 true。
+        /// 親はあるがその列が null の行には効かない (指定どおり)。既定 false (実物の Developer Edition では NULLS FIRST / LAST が効いた)。
         /// </summary>
-        public bool NullsLastIgnoredOnParentField { get; set; } = true;
+        public bool NullsLastIgnoredOnParentField { get; set; }
 
         /// <summary>
         /// GROUP BY の照会の結果が 1 回の応答 (<see cref="SmallBatch"/>) を超えたとき、最初の分を <c>done</c> = false で返すか
@@ -53,15 +53,15 @@ namespace Salesforce.Mock
         public bool PreconditionUsesSystemModstamp { get; set; }
 
         /// <summary>
-        /// double / currency / percent の列の絶対値が 1,000 万以上の値を、指数表記 (例 <c>1.39E8</c>) で返すか。既定 false。
+        /// double / currency / percent の列の絶対値が 1,000 万以上の値を、指数表記 (例 <c>1.39E8</c>) で返すか。既定 true (実物は 12345678901234.5 を 1.23456789012345E13 で返した)。
         /// </summary>
-        public bool ExponentNumbers { get; set; }
+        public bool ExponentNumbers { get; set; } = true;
 
         /// <summary>
         /// GROUP BY が、大文字小文字を区別しない文字の項目の、大文字小文字だけ違う値を別のグループにするか (false なら WHERE の比較と同じ規則で 1 つのグループ)。
-        /// Id・参照・caseSensitive の項目はどちらでも区別する。既定 false。
+        /// Id・参照・caseSensitive の項目はどちらでも区別する。既定 true (実物は連携ユーザーのロケールで変わる: ja_JP では区別した・en_US では 1 つにまとめた)。
         /// </summary>
-        public bool GroupByCaseSensitive { get; set; }
+        public bool GroupByCaseSensitive { get; set; } = true;
 
         /// <summary>
         /// 親の無い行 (ドット記法のどこかの段の参照が空) で、親の項目の <c>!= null</c> と <c>!= 値</c> が合うか (「親が無いので比べる相手が無い = 等しくない」という評価)。
@@ -79,11 +79,11 @@ namespace Salesforce.Mock
             EmptyAggregateReturnsNoRow = true,
             DateTimeSuffixZ = true,
             SmallBatch = 5,
-            NullsLastIgnoredOnParentField = false,
+            NullsLastIgnoredOnParentField = true,
             AggregateOverflowReturnsNotDone = true,
             PreconditionUsesSystemModstamp = true,
-            ExponentNumbers = true,
-            GroupByCaseSensitive = true,
+            ExponentNumbers = false,
+            GroupByCaseSensitive = false,
             NotEqualMatchesMissingParent = true,
         };
 

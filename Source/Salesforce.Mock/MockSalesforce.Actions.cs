@@ -13,19 +13,32 @@ namespace Salesforce.Mock
         /// <item>flow/Fail: 400 で isSuccess false の結果 (errors[0] は FLOW_ELEMENT_ERROR)</item>
         /// <item>apex/Greeting: 入力 name から "Hello, {name}" を outputValues の output に返す</item>
         /// </list>
-        /// 成功は 200 で結果の配列 (要素 1 つ)。フローの outputValues には Flow__InterviewGuid と Flow__InterviewStatus も入る。無い名前は 404 NOT_FOUND。
+        /// 成功は 200 で結果の配列 (要素 1 つ)。フローの outputValues には Flow__InterviewGuid と Flow__InterviewStatus も入る。
+        /// 無い名前は 400 で isSuccess false の結果 (errors[0] は MISSING_RECORD "Action name not found: 名前"。実物の Developer Edition の応答と同じ)。
         /// 本文は {"inputs":[{...}]} で要素は 1 つ (コネクターは 1 回に 1 つだけ送る。ほかの形は 400 MALFORMED_QUERY)。データは変えない。
         /// </summary>
         MockResponse InvokeAction(MockRequest request, string type, string name)
         {
+            if (request.Method != "POST") return MethodNotAllowed(request.Method, "POST");
             var known = (type, name) switch
             {
                 ("flow", "Echo" or "Stamp" or "CountAccounts" or "Fail") => true,
                 ("apex", "Greeting") => true,
                 _ => false,
             };
-            if (!known) throw MockApiException.NotFound();
-            if (request.Method != "POST") return MethodNotAllowed(request.Method, "POST");
+            var sortOrder = type == "apex" ? 0 : -1;
+            if (!known)
+            {
+                return Json(400, w => WriteActionResult(w, name, sortOrder, false, null, ew =>
+                {
+                    ew.WriteStartObject();
+                    ew.WriteString("statusCode", "MISSING_RECORD");
+                    ew.WriteString("message", "Action name not found: " + name);
+                    ew.WriteStartArray("fields");
+                    ew.WriteEndArray();
+                    ew.WriteEndObject();
+                }));
+            }
 
             CheckJsonContentType(request);
             using var document = ParseBody(request);
@@ -37,7 +50,7 @@ namespace Salesforce.Mock
 
             if (name == "Fail")
             {
-                return Json(400, w => WriteActionResult(w, name, false, null, ew =>
+                return Json(400, w => WriteActionResult(w, name, sortOrder, false, null, ew =>
                 {
                     ew.WriteStartObject();
                     ew.WriteString("statusCode", "FLOW_ELEMENT_ERROR");
@@ -65,7 +78,7 @@ namespace Salesforce.Mock
                 "CountAccounts" => w => w.WriteNumber("Count", CountAccounts(input)),
                 _ => w => w.WriteString("output", "Hello, " + (input.TryGetProperty("name", out var n) && n.ValueKind == JsonValueKind.String ? n.GetString() : string.Empty)),
             };
-            return Json(200, w => WriteActionResult(w, name, true, ow =>
+            return Json(200, w => WriteActionResult(w, name, sortOrder, true, ow =>
             {
                 outputs(ow);
                 if (type == "flow")
@@ -86,7 +99,7 @@ namespace Salesforce.Mock
         }
 
         //アクションの結果の配列 (要素 1 つ)。項目は公式の例と同じ並び
-        static void WriteActionResult(Utf8JsonWriter w, string name, bool isSuccess, Action<Utf8JsonWriter>? outputValues, Action<Utf8JsonWriter>? error)
+        static void WriteActionResult(Utf8JsonWriter w, string name, int sortOrder, bool isSuccess, Action<Utf8JsonWriter>? outputValues, Action<Utf8JsonWriter>? error)
         {
             w.WriteStartArray();
             w.WriteStartObject();
@@ -108,7 +121,7 @@ namespace Salesforce.Mock
                 outputValues(w);
                 w.WriteEndObject();
             }
-            w.WriteNumber("sortOrder", -1);
+            w.WriteNumber("sortOrder", sortOrder);
             w.WriteNumber("version", 1);
             w.WriteEndObject();
             w.WriteEndArray();
