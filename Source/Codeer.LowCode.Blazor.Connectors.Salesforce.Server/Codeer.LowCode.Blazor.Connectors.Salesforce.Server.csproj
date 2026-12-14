@@ -5,18 +5,19 @@
 		<ImplicitUsings>enable</ImplicitUsings>
 		<Nullable>enable</Nullable>
 		<GeneratePackageOnBuild>True</GeneratePackageOnBuild>
-		<Version>0.1.2</Version>
+		<Version>0.2.0</Version>
+		<PackageIcon>IconNuget.png</PackageIcon>
 		<Authors>Codeer</Authors>
 		<Company>Codeer</Company>
-		<Description>Salesforce connector for Codeer.LowCode.Blazor. Binds modules to standard and custom objects of a Salesforce org as a data source (list, search, aggregate, create, update and delete through the Salesforce REST API and SOQL with the OAuth 2.0 client credentials flow), and sign-in to the app with Salesforce accounts (OpenID Connect).</Description>
+		<Description>Salesforce connector for Elaphos. Binds modules to standard and custom objects of a Salesforce org as a data source (list, search, aggregate, create, update and delete through the Salesforce REST API and SOQL with the OAuth 2.0 client credentials flow), and sign-in to the app with Salesforce accounts (OpenID Connect).</Description>
 		<PackageProjectUrl>https://github.com/Codeer-Software/Codeer.LowCode.Blazor.Connectors.Salesforce</PackageProjectUrl>
 		<RepositoryUrl>https://github.com/Codeer-Software/Codeer.LowCode.Blazor.Connectors.Salesforce</RepositoryUrl>
 		<RepositoryType>git</RepositoryType>
-		<PackageTags>Blazor;LowCode;Codeer;Salesforce;SOQL;Connector</PackageTags>
+		<PackageTags>Blazor;LowCode;Codeer;Elaphos;Salesforce;SOQL;Connector</PackageTags>
 		<PackageLicenseExpression>MIT</PackageLicenseExpression>
 		<PackageRequireLicenseAcceptance>True</PackageRequireLicenseAcceptance>
 		<PackageReadmeFile>README.md</PackageReadmeFile>
-		<PackageReleaseNotes>Added: sign-in with Salesforce accounts (SalesforceLoginProvider).</PackageReleaseNotes>
+		<PackageReleaseNotes>Rebranded as Elaphos (package IDs and namespaces are unchanged).</PackageReleaseNotes>
 		<PackageId>Codeer.LowCode.Blazor.Connectors.Salesforce.Server</PackageId>
 	</PropertyGroup>
 
@@ -38,4 +39,7 @@
 		<None Include="..\..\LICENSE" Pack="true" PackagePath="\" />
 	</ItemGroup>
 
+  <ItemGroup>
+    <None Include="..\..\IconNuget.png" Pack="true" PackagePath="\" Visible="false" />
+  </ItemGroup>
 </Project>

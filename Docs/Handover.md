@@ -4,7 +4,7 @@ Codeer.LowCode.Blazor.Connectors.Salesforce の作業を引き継ぐ人が、最
 
 ## これは何か
 
-Codeer.LowCode.Blazor (CLB) のモジュールを、Salesforce のオブジェクト (標準オブジェクト・カスタムオブジェクト) につなぐコネクターです。
+Elaphos (旧称 Codeer.LowCode.Blazor・略称 CLB) のモジュールを、Salesforce のオブジェクト (標準オブジェクト・カスタムオブジェクト) につなぐコネクターです。
 Salesforce の REST API と SOQL を、外部クライアントアプリケーションのクライアント資格情報フロー (連携用の実行ユーザー 1 人) で呼びます。
 作りは先行のコネクター (FileMaker 版・NetSuite 版) と同じ構成です。
 

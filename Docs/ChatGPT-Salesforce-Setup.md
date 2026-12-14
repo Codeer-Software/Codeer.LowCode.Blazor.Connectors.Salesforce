@@ -2,7 +2,7 @@
 
 > 前任者が組織を準備したときの依頼で、経緯の資料として残しています。今のテスト環境の作り方は [TestEnvironment.md](TestEnvironment.md) です。
 
-Salesforce コネクター (Codeer.LowCode.Blazor のモジュールを Salesforce のオブジェクトにつなぐライブラリ) を、Developer Edition の組織で確かめるための準備をお願いします。
+Salesforce コネクター (Elaphos のモジュールを Salesforce のオブジェクトにつなぐライブラリ) を、Developer Edition の組織で確かめるための準備をお願いします。
 設定が終わったら、Claude Code が REST API (クライアント資格情報フロー) でつないで確認します。データの行は、下の「6.」に書いたもの以外は Claude Code が API で作るので、作らないでください。
 
 ## 前提 (設定済み)

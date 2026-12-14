@@ -1,6 +1,6 @@
 # Codeer.LowCode.Blazor.Connectors.Salesforce
 
-[Codeer.LowCode.Blazor](https://github.com/Codeer-Software/Codeer.LowCode.Blazor.Manual) のモジュールを、Salesforce のオブジェクト (標準オブジェクト・カスタムオブジェクト) に結び付けるコネクターです。
+[Elaphos](https://github.com/Codeer-Software/Codeer.LowCode.Blazor.Manual) (NuGet: `Codeer.LowCode.Blazor`) のモジュールを、Salesforce のオブジェクト (標準オブジェクト・カスタムオブジェクト) に結び付けるコネクターです。
 
 Salesforce をデータソースの 1 つとして登録すると、DB のテーブルと同じ手順で Salesforce のオブジェクトからモジュールを作れます。
 一覧・検索・詳細・保存・集計といったいつもの操作が、そのまま Salesforce の読み書きになります。
@@ -25,7 +25,7 @@ Salesforce をデータソースの 1 つとして登録すると、DB のテー
 ## Salesforce 側の準備
 
 1. **連携用の実行ユーザー**を用意します。読み書きさせたいオブジェクト・項目の権限 (プロファイル・権限セット) と、API の利用の権限を持たせます。
-   アプリの利用者が誰であっても、Salesforce にはこのユーザーとして読み書きします。利用者ごとの権限は CLB のモジュールの権限で決めます
+   アプリの利用者が誰であっても、Salesforce にはこのユーザーとして読み書きします。利用者ごとの権限は Elaphos のモジュールの権限で決めます
 2. **外部クライアントアプリケーション** (External Client App。既存の接続アプリケーションでも可) を作り、OAuth を有効にして次を設定します
    - OAuth のスコープに API の利用 (`api`) を含める
    - **クライアント資格情報フロー**を有効にし、実行ユーザー (Run As) に 1. のユーザーを割り当てる
@@ -285,7 +285,7 @@ Salesforce のユーザーの Id を入れると、ほかの外部ログイン�
 `Source/Example` では `DataService` にコネクターを渡した `DbAccess` を 1 つだけ持たせ、`ModuleDataIO`・ログイン (パスワード・外部ログイン・Cookie の照合)・一時ファイルの管理に渡しています。
 
 **ログインした人と、Salesforce への読み書きをするユーザーは別です。**
-Salesforce への読み書きは、ログインした人ではなく、データソースの連携用の実行ユーザーの権限で行われます。利用者ごとの権限は CLB のモジュールの権限で決めます。
+Salesforce への読み書きは、ログインした人ではなく、データソースの連携用の実行ユーザーの権限で行われます。利用者ごとの権限は Elaphos のモジュールの権限で決めます。
 
 ## 動きと制限
 
